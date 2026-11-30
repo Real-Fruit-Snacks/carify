@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>carify — Convert video for Uconnect USB playback</title>
-<meta name="description" content="Uconnect head units in Chrysler, Jeep, Dodge and Ram vehicles play MP4 from a USB stick, but only 8-bit H.264 at 720p or smaller with AAC stereo. carify re-encodes only the streams over that line and copies the file onto a stick labelled MOVIES. bash and PowerShell, via ffmpeg.">
+<title>carify — Convert video for Uconnect USB playback, via ffmpeg</title>
+<meta name="description" content="Convert video for Uconnect USB playback, via ffmpeg. Re-encodes only what Uconnect can't play, then copies the MP4 to a USB stick. Bash and PowerShell.">
 <link rel="canonical" href="https://real-fruit-snacks.github.io/carify/">
-<meta property="og:title" content="carify">
+<meta property="og:title" content="carify — Convert video for Uconnect USB playback, via ffmpeg">
 <meta property="og:description" content="Convert video for Uconnect USB playback, via ffmpeg">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://real-fruit-snacks.github.io/carify/">
@@ -41,6 +41,32 @@
 <link rel="stylesheet" href="rfs.css">
 <link rel="stylesheet" href="rfs-components.css">
 <link rel="stylesheet" href="styles.css">
+<!-- rfs:jsonld -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "carify",
+  "description": "Convert video for Uconnect USB playback, via ffmpeg",
+  "url": "https://real-fruit-snacks.github.io/carify/",
+  "sameAs": "https://github.com/Real-Fruit-Snacks/carify",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Windows, macOS, Linux",
+  "license": "https://opensource.org/licenses/MIT",
+  "isAccessibleForFree": true,
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "author": {
+    "@type": "Person",
+    "name": "Real-Fruit-Snacks",
+    "url": "https://github.com/Real-Fruit-Snacks"
+  }
+}
+</script>
+<!-- /rfs:jsonld -->
 </head>
 <body class="rfs-shell">
 <a class="rfs-skip" href="#install">Skip to install</a>
