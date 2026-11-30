@@ -21,7 +21,8 @@ curl -fsSL https://raw.githubusercontent.com/Real-Fruit-Snacks/carify/main/insta
 - [Project Page & Interactive Replays](https://real-fruit-snacks.github.io/carify/)
 - [Install (Windows/macOS/Linux/Offline), CLI Options & Known Issues](docs/USAGE.md)
 - [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+- [Issues](https://github.com/Real-Fruit-Snacks/carify/issues): questions and bug reports
 
 ## License
 
-[MIT](LICENSE)
+Free to use, modify, and share under the [MIT License](LICENSE).
