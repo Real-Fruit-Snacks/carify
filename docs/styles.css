@@ -96,6 +96,9 @@ p code, li code, td code, th code {
   padding: .08em .34em;
   overflow-wrap: break-word;
 }
+@media (min-width: 30rem) {
+  p > code { white-space: nowrap; }
+}
 .rfs-sr-only {
   position: absolute;
   width: 1px;
@@ -1052,11 +1055,6 @@ thead th {
 .scroll {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  background:
-    linear-gradient(90deg, var(--rfs-bg) 30%, transparent) left center / 24px 100% no-repeat local,
-    linear-gradient(270deg, var(--rfs-bg) 30%, transparent) right center / 24px 100% no-repeat local,
-    radial-gradient(farthest-side at 0 50%, color-mix(in oklab, var(--rfs-line-strong) 45%, transparent), transparent) left center / 12px 100% no-repeat scroll,
-    radial-gradient(farthest-side at 100% 50%, color-mix(in oklab, var(--rfs-line-strong) 45%, transparent), transparent) right center / 12px 100% no-repeat scroll;
 }
 .runs-table { min-width: 720px; }
 .runs-table tbody th code { font-size: .84rem; font-weight: 500; white-space: nowrap; }
