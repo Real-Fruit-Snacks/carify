@@ -94,7 +94,7 @@ p code, li code, td code, th code {
   border: 1px solid var(--rfs-line);
   border-radius: 4px;
   padding: .08em .34em;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .rfs-sr-only {
   position: absolute;
@@ -1049,9 +1049,17 @@ thead th {
 }
 
 .runs .lede { margin: 0 0 1.4rem; color: var(--rfs-mute); max-width: 70ch; }
-.scroll { overflow-x: auto; }
-.runs-table { min-width: 820px; }
-.runs-table tbody th code { font-size: .86rem; font-weight: 500; }
+.scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  background:
+    linear-gradient(90deg, var(--rfs-bg) 30%, transparent) left center / 24px 100% no-repeat local,
+    linear-gradient(270deg, var(--rfs-bg) 30%, transparent) right center / 24px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, color-mix(in oklab, var(--rfs-line-strong) 45%, transparent), transparent) left center / 12px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in oklab, var(--rfs-line-strong) 45%, transparent), transparent) right center / 12px 100% no-repeat scroll;
+}
+.runs-table { min-width: 720px; }
+.runs-table tbody th code { font-size: .84rem; font-weight: 500; white-space: nowrap; }
 .runs-table td { font-family: var(--rfs-font-mono); font-size: .78rem; }
 .runs-table .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .runs-table .num span { color: var(--rfs-mute); }
@@ -1067,6 +1075,7 @@ thead th {
 }
 
 .params tbody th { white-space: nowrap; font-weight: 500; }
+.params td:nth-child(2) code { white-space: nowrap; }
 
 .tested-grid {
   display: grid;
@@ -1101,8 +1110,9 @@ footer {
   gap: .5rem 2rem;
 }
 
-footer p { margin: 0; }
-footer a { display: inline-flex; align-items: center; min-height: 44px; color: var(--rfs-text); text-decoration-color: var(--rfs-line-strong); }
+footer p { margin: 0; line-height: 1.65; }
+.foot-links { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .95rem; }
+.foot-links a { display: inline-flex; align-items: center; min-height: 40px; color: var(--rfs-text); text-decoration-color: var(--rfs-line-strong); }
 
 ::view-transition-old(root),
 ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
