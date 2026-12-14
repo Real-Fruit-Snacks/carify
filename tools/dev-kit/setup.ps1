@@ -1,8 +1,8 @@
 # Sets up a carify dev kit (carify-<version>-dev, unzipped from carify-<version>-dev-windows-x64.zip)
 # with no network: checks the toolchains it needs and says what is missing, makes .venv from the
 # Python wheels in offline\python, loads PSScriptAnalyzer from offline\powershell, and prints the
-# commands for the tests, the lint and the art check. Run it in Windows PowerShell 5.1 or PowerShell 7:
-#   powershell -ExecutionPolicy Bypass -File offline\setup.ps1
+# commands for the tests, the lint and the preview check. Run it in Windows PowerShell 5.1 or PowerShell 7:
+#   .\offline\setup.ps1
 # offline\README.md lists the toolchains with their installers. The source of this file is
 # tools/dev-kit/setup.ps1, copied into the kit by tools/build-dev-kit.ps1.
 [CmdletBinding()]
@@ -14,7 +14,8 @@ $kit = Split-Path -Parent $offline
 $missing = New-Object System.Collections.Generic.List[string]
 
 function Show([string]$state, [string]$what, [string]$detail) {
-    Write-Host ('{0,-9}{1,-20}{2}' -f $state, $what, $detail)
+    $label = if ($state -eq 'ok') { '[ok]' } else { '[!] Missing' }
+    Write-Host ('{0,-14}{1,-20}{2}' -f $label, $what, $detail)
 }
 
 # Run a program and return its output lines, or nothing if it can't be started or exits non-zero.
@@ -120,7 +121,7 @@ if ($bash) {
 }
 else { Show 'missing' 'Git Bash' 'not found; it comes with Git for Windows'; $missing.Add('Git for Windows (Git Bash)') }
 
-# Python for docs/art/make-art.py: the wheels in offline\python are built for one CPython minor.
+# Python for tools/preview.py: the wheels in offline\python are built for one CPython minor.
 $python = $null; $otherPython = $null
 $tries = New-Object System.Collections.Generic.List[object]
 foreach ($n in 'python', 'python3') {
@@ -171,17 +172,19 @@ else { Show 'missing' 'ShellCheck' 'shellcheck is not on PATH'; $missing.Add('Sh
 
 # --- from the kit ------------------------------------------------------------
 
-# .venv with the art script's packages, installed from offline\python only
+# .venv with the preview check's packages, installed from offline\python only
 if ($python) {
     try {
         $have = $null
         if (Test-Path -LiteralPath $venvPython) { $have = Get-Output $venvPython @('-c', "import sys;print('.'.join(map(str,sys.version_info[:3])))") | Select-Object -First 1 }
         if ($have -ne $python.Version) {
-            if (Test-Path -LiteralPath $venv) { Remove-Item -LiteralPath $venv -Recurse -Force }
+            if (Test-Path -LiteralPath $venv) {
+                throw "Existing environment at $venv uses a different or missing Python. Extract the kit to a fresh folder."
+            }
             Invoke-Tool $python.Exe @('-m', 'venv', $venv)
         }
         Invoke-Tool $venvPython @('-m', 'pip', 'install', '--quiet', '--disable-pip-version-check', '--no-index',
-            '--find-links', (Join-Path $offline 'python'), '-r', (Join-Path $kit 'docs\art\requirements.txt'))
+            '--find-links', (Join-Path $offline 'python'), '-r', (Join-Path $kit 'tools\requirements.txt'))
         $got = Get-Output $venvPython @('-c', "import fontTools,brotli;print(fontTools.version)") | Select-Object -First 1
         if (-not $got) { throw 'fontTools and brotli did not import' }
         Show 'ok' '.venv' "Python $($python.Version), fonttools $got, from offline\python  $venv"
@@ -205,12 +208,12 @@ catch { Show 'missing' 'PSScriptAnalyzer' "$_"; $missing.Add("PSScriptAnalyzer $
 $bashCmd = if ($bash) { Quote $bash } else { Quote 'C:\Program Files\Git\bin\bash.exe' }
 Write-Host ''
 if ($missing.Count) {
-    Write-Host "Missing: $($missing -join '; ')."
+    Write-Host "[x] Missing $($missing -join '; ')."
     Write-Host 'offline\README.md lists each toolchain with its installer. Install them, open a new terminal and run setup.ps1 again.'
-    Write-Host 'Then, in PowerShell (5.1 or 7):'
+    Write-Host '[i] Run these checks after setup succeeds.'
 }
 else {
-    Write-Host 'Ready. Next, in PowerShell (5.1 or 7):'
+    Write-Host '[ok] Ready. Run the checks in PowerShell 5.1 or 7.'
 }
 Write-Host @"
 
@@ -221,14 +224,14 @@ Write-Host @"
   & $bashCmd tests/run.sh pwsh
   & $bashCmd tests/run.sh powershell
 
-  # Lint: no output from Invoke-ScriptAnalyzer means no findings
-  shellcheck carify install.sh tests/run.sh
+  & $bashCmd tests/dry-run.sh pwsh
+  & $bashCmd tests/dry-run.sh powershell
+  shellcheck carify install.sh tests/run.sh tests/dry-run.sh
   Import-Module $(Quote $psd1)
   'carify.ps1', 'install.ps1' | ForEach-Object { Invoke-ScriptAnalyzer -Path `$_ -Severity Warning,Error -ExcludeRule PSAvoidUsingWriteHost }
 
-  # Art: redraws the README cluster, docs/runs.js and the art:* parts of docs/index.html and
-  # README.md from docs/art/runs.json; if you haven't changed those, no file changes
-  & $(Quote $venvPython) docs/art/make-art.py
+  # Check recorded conversions, local fonts and artwork.
+  & $(Quote $venvPython) tools/preview.py
 
 "@
 if ($missing.Count) { exit 1 }

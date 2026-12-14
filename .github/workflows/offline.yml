@@ -8,7 +8,7 @@ name: offline
 # and then cuts off the internet and the package registries before it installs or runs anything:
 # every proxy variable points at a closed port, pip's index and the npm registry at nothing,
 # PSGallery is unregistered, and the caches start empty. release.yml calls this before it
-# publishes; run it by hand from the Actions tab too.
+# packages a candidate. You can also run it from the Actions tab.
 on:
   workflow_dispatch:
   workflow_call:
@@ -21,7 +21,9 @@ on:
       - install.sh
       - tests/**
       - tools/**
-      - docs/art/**
+      - docs/runs.js
+      - docs/fonts/**
+      - docs/assets/**
       - .github/workflows/offline.yml
 
 permissions:
@@ -55,7 +57,7 @@ jobs:
         run: |
           v=$(sed -n 's/^CARIFY_VERSION="\(.*\)"$/\1/p' carify)
           git -c core.autocrlf=false -c core.eol=lf archive --format=zip --prefix="carify-$v/" \
-            -o "dist/carify-$v-offline.zip" HEAD carify carify.ps1 install.ps1 install.sh README.md LICENSE CHANGELOG.md
+            -o "dist/carify-$v-offline.zip" HEAD carify carify.ps1 install.ps1 install.sh README.md LICENSE CHANGELOG.md docs/USAGE.md
           python -m zipfile -l "dist/carify-$v-offline.zip"
           ls -l dist
           echo "version=$v" >> "$GITHUB_OUTPUT"
@@ -169,7 +171,7 @@ jobs:
         working-directory: ${{ env.KIT }}
         run: |
           shellcheck --version
-          shellcheck carify install.sh tests/run.sh
+          shellcheck carify install.sh tests/run.sh tests/dry-run.sh
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Import-Module "$env:KIT\offline\powershell\PSScriptAnalyzer\$env:PSSCRIPTANALYZER_VERSION\PSScriptAnalyzer.psd1"
           # The runner has PSScriptAnalyzer versions of its own: this has to be the kit's, at the pinned version
@@ -181,20 +183,15 @@ jobs:
           $found = 'carify.ps1', 'install.ps1' | ForEach-Object { Invoke-ScriptAnalyzer -Path $_ -Severity Warning,Error -ExcludeRule PSAvoidUsingWriteHost }
           $found | Format-Table -AutoSize
           if ($found) { exit 1 }
-      - name: Art check, as setup.ps1 prints it
+      - name: Preview check, as setup.ps1 prints it
         working-directory: ${{ env.KIT }}
         run: |
           $py = "$env:KIT\.venv\Scripts\python.exe"
           $v = & $py -c "import sys;print('.'.join(map(str,sys.version_info[:3])))"
           if ($v -ne $env:PYTHON_VERSION) { throw ".venv has Python $v, not $env:PYTHON_VERSION" }
           & $py -m pip list --disable-pip-version-check
-          $files = 'docs\assets\cluster-dark.svg', 'docs\assets\cluster-light.svg', 'docs\runs.js', 'docs\index.html', 'docs\USAGE.md'
-          $before = $files | ForEach-Object { (Get-FileHash -LiteralPath $_).Hash }
-          & $py docs/art/make-art.py
+          & $py tools/preview.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $after = $files | ForEach-Object { (Get-FileHash -LiteralPath $_).Hash }
-          $changed = @(for ($i = 0; $i -lt $files.Count; $i++) { if ($before[$i] -ne $after[$i]) { $files[$i] } })
-          if ($changed) { throw "make-art.py changed $($changed -join ', ')" }
 
   run-offline:
     name: offline zip (${{ matrix.os }})
@@ -221,7 +218,7 @@ jobs:
           Expand-Archive -LiteralPath "$env:RUNNER_TEMP\downloads\carify-$env:VERSION-offline.zip" -DestinationPath $dest
           $dir = Join-Path $dest "carify-$env:VERSION"
           $files = @(Get-ChildItem -LiteralPath $dest -Recurse -File)
-          $want = 'CHANGELOG.md', 'LICENSE', 'README.md', 'carify', 'carify.ps1', 'install.ps1', 'install.sh'
+          $want = 'CHANGELOG.md', 'LICENSE', 'README.md', 'carify', 'carify.ps1', 'docs\USAGE.md', 'install.ps1', 'install.sh'
           if (Compare-Object ($files.FullName | Sort-Object) ($want | ForEach-Object { Join-Path $dir $_ } | Sort-Object)) { throw "carify-$env:VERSION-offline.zip holds: $($files.FullName -join ', ')" }
           $files | ForEach-Object { Set-Content -LiteralPath $_.FullName -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" }
           Add-Content -LiteralPath $env:GITHUB_ENV -Value "UNZIPPED=$dir"
@@ -233,7 +230,7 @@ jobs:
           dir="$RUNNER_TEMP/unzipped/carify-$VERSION"
           ls -l "$dir"
           test "$(cd "$RUNNER_TEMP/unzipped" && find . -type f | sort | tr '\n' ' ')" = \
-            "./carify-$VERSION/CHANGELOG.md ./carify-$VERSION/LICENSE ./carify-$VERSION/README.md ./carify-$VERSION/carify ./carify-$VERSION/carify.ps1 ./carify-$VERSION/install.ps1 ./carify-$VERSION/install.sh "
+            "./carify-$VERSION/CHANGELOG.md ./carify-$VERSION/LICENSE ./carify-$VERSION/README.md ./carify-$VERSION/carify ./carify-$VERSION/carify.ps1 ./carify-$VERSION/docs/USAGE.md ./carify-$VERSION/install.ps1 ./carify-$VERSION/install.sh "
           test -x "$dir/carify" && test -x "$dir/install.sh"
           echo "UNZIPPED=$dir" >> "$GITHUB_ENV"
 
@@ -288,7 +285,7 @@ jobs:
           $out = powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
           $out
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          if (-not ($out -match 'using the carify.ps1 next to install.ps1')) { throw 'install.ps1 did not use the carify.ps1 beside it' }
+          if (-not ($out -match 'Installing the local script from .*carify\.ps1')) { throw 'install.ps1 did not use the carify.ps1 beside it' }
           $installed = Join-Path $env:CARIFY_BIN 'carify.ps1'
           if ((Get-FileHash $installed).Hash -ne (Get-FileHash .\carify.ps1).Hash) { throw 'the installed carify.ps1 is not the one in the zip' }
           # Under RemoteSigned the zip's own copy is refused, because it has the Mark of the Web;
@@ -331,7 +328,7 @@ jobs:
         run: |
           bin="$(cygpath -u "$RUNNER_TEMP")/bin-sh"
           CARIFY_BIN="$bin" sh ./install.sh | tee "$RUNNER_TEMP/install-sh.log"
-          grep -q 'using the carify next to install.sh' "$RUNNER_TEMP/install-sh.log"
+          grep -q 'Installing the local script from .*/carify$' "$RUNNER_TEMP/install-sh.log"
           cmp carify "$bin/carify"
           test "$("$bin/carify" --version)" = "carify $VERSION"
 
@@ -341,7 +338,7 @@ jobs:
         run: |
           bin="$RUNNER_TEMP/bin-sh"
           CARIFY_BIN="$bin" sh ./install.sh | tee "$RUNNER_TEMP/install-sh.log"
-          grep -q 'using the carify next to install.sh' "$RUNNER_TEMP/install-sh.log"
+          grep -q 'Installing the local script from .*/carify$' "$RUNNER_TEMP/install-sh.log"
           cmp carify "$bin/carify"
           test "$("$bin/carify" --version)" = "carify $VERSION"
           cp "$RUNNER_TEMP/clip.mkv" "$RUNNER_TEMP/clip-sh.mkv"

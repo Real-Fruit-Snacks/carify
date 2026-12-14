@@ -1,22 +1,9 @@
-name        = "carify"
-description = "Convert video for Uconnect USB playback, via ffmpeg"
+# Run python tools/cover.py to render both covers and the social preview.
+name = "Carify"
+description = "Prepare MP4 videos for Uconnect USB playback"
 
 [panel]
-kind   = "flow"
-status = ["ok ready for Uconnect USB playback"]
-
-[panel.input]
-label = "Source Video"
-note  = "input stream"
-chips = ["HEVC 10-bit", "1080p", "AC3 5.1"]
-tone  = "steel-ink"
-
-[panel.tool]
-label = "carify"
-note  = "via ffmpeg"
-
-[panel.output]
-label = "Uconnect USB"
-note  = "converted"
-chips = ["H.264 8-bit", "720p", "AAC"]
-tone  = "mint"
+kind = "art"
+file = "landscape-dark.svg"
+file_light = "landscape-light.svg"
+bleed = true

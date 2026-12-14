@@ -1,14 +1,11 @@
-# Security Policy
+# Reporting a security issue
 
-## Scope
+Keep details about a possible vulnerability out of public issues. Check the [Security tab](https://github.com/Real-Fruit-Snacks/carify/security) for a private reporting option.
 
-Real-Fruit-Snacks tools run locally on your machine with no hosted backend, no user accounts, and no telemetry. Security reports apply to local privilege handling, credential or certificate storage, command execution, file parsing, and release integrity.
+If the form is unavailable, use a [new issue](https://github.com/Real-Fruit-Snacks/carify/issues/new?template=contact.yml) to request a private channel. Leave out technical details, attachments and logs. Wait for the maintainer to arrange private contact before sharing a report.
 
-## Reporting a Vulnerability
+Include your operating system, shell, Carify version, FFmpeg version and the smallest reproducible example. Use synthetic media and remove personal paths. Run `carify --version` in Bash or `carify.ps1 -Version` in PowerShell to check your installed version.
 
-Please do **not** open a public GitHub issue for an undisclosed vulnerability.
+Expect an acknowledgement within seven days and a fix or mitigation plan once the issue is reproduced.
 
-1. Use **GitHub Private Vulnerability Reporting** under this repository's **Security** tab (`Security -> Advisories -> Report a vulnerability`).
-2. Include the affected version (`<tool> --version`), OS/platform, reproduction steps, and expected vs. actual behavior.
-
-You will receive an acknowledgement within 7 days and a plain-language fix or mitigation plan once reproduced.
+Carify processes videos locally. Keep FFmpeg up to date. Check the release archive against `SHA256SUMS.txt` before installing or updating.

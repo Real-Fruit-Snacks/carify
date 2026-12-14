@@ -1,34 +1,36 @@
-name: Bug report
-description: Report a reproducible defect or platform issue
+name: Conversion or playback problem
+description: Report an unexpected result in Carify, the installer or the command builder
 labels: ["bug"]
 body:
+  - type: markdown
+    attributes:
+      value: Please remove private file paths and identifying metadata. Keep personal videos off public issues.
   - type: textarea
     id: summary
     attributes:
-      label: What happened
-      description: Plain description of the input, command or action, and actual output.
+      label: What happened?
+      description: Include the expected result and the last status line, if available.
     validations:
       required: true
-  - type: textarea
-    id: expected
+  - type: input
+    id: versions
     attributes:
-      label: Expected behavior
-      description: What you expected to happen instead.
+      label: Operating system, shell, Carify and FFmpeg versions
+      placeholder: Windows 11, PowerShell 7, Carify 1.4.0, FFmpeg 9
     validations:
       required: true
   - type: textarea
     id: repro
     attributes:
-      label: Reproduction steps
+      label: Steps to reproduce
+      description: Include the command and a dry-run plan if the issue involves a video.
       placeholder: |
-        1. Run `tool --version`
-        2. Run `tool ...`
+        1. Run carify --dry-run --no-usb example.mkv
+        2. Check the video and audio decisions.
     validations:
       required: true
-  - type: input
-    id: env
+  - type: textarea
+    id: playback
     attributes:
-      label: OS and version
-      placeholder: "Windows 11 24H2 / Rust 1.84 / tool v1.0.0"
-    validations:
-      required: true
+      label: Playback details
+      description: If relevant, include the model year, Uconnect unit, USB file system and whether the MP4 plays on a computer.

@@ -9,9 +9,9 @@ text files as committed, .ps1 files CRLF as .gitattributes says) plus offline\ w
   setup.ps1     tools\dev-kit\setup.ps1, which sets the kit up with no network
   README.md     tools\dev-kit\README.md.in, with the toolchain versions and download links
   powershell\   PSScriptAnalyzer at PSSCRIPTANALYZER_VERSION (Save-Module output)
-  python\       wheels for docs\art\requirements.txt, for CPython PYTHON_VERSION on win_amd64
+  python\       wheels for tools\requirements.txt, for CPython PYTHON_VERSION on win_amd64
   licences\     the licence and notices of each of those
-Versions come from tools\versions.env and docs\art\requirements.txt at -Ref, the files CI reads.
+Versions come from tools\versions.env and tools\requirements.txt at -Ref, the files CI reads.
 The kit names the toolchains but doesn't carry them. The PowerShell 7 and Git for Windows versions
 it names are the ones on the machine that builds it (in CI, a windows-latest runner like the one
 that then tests it); the rest are pinned in versions.env. Each download link is checked.
@@ -24,7 +24,7 @@ pwsh tools/build-dev-kit.ps1
 Builds from HEAD into dist\.
 
 .EXAMPLE
-pwsh tools/build-dev-kit.ps1 -Ref v1.2.0 -OutDir C:\kits -Python C:\Python313\python.exe
+pwsh tools/build-dev-kit.ps1 -Ref v1.4.0 -OutDir C:\kits -Python C:\Python313\python.exe
 #>
 [CmdletBinding()]
 param(
@@ -65,7 +65,7 @@ function Assert-Download([string]$url) {
         $r = Invoke-WebRequest -Uri $url -Method Head -UseBasicParsing -MaximumRedirection 10
         if ($r.StatusCode -ne 200) { throw "$url answered $($r.StatusCode)" }
     } | Out-Null
-    Write-Host "link ok: $url"
+    Write-Host "[ok] Verified $url"
 }
 
 $work = Join-Path ([IO.Path]::GetTempPath()) ('carify-dev-kit-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -86,7 +86,7 @@ try {
     Move-Item -LiteralPath $tree -Destination $kit
     $offline = Join-Path $kit 'offline'
     New-Item -ItemType Directory -Path $offline | Out-Null
-    Write-Host "carify $version at $commit"
+    Write-Host "[i] Carify $version at $commit"
 
     $pins = @{}
     $versionsFile = Join-Path $kit 'tools\versions.env'
@@ -115,10 +115,10 @@ try {
     $pyMinor = ($pins['PYTHON_VERSION'].Split('.')[0..1]) -join '.'
     $abi = 'cp' + $pyMinor.Replace('.', '')
     $wheels = Join-Path $offline 'python'
-    $requirements = Join-Path $kit 'docs\art\requirements.txt'
+    $requirements = Join-Path $kit 'tools\requirements.txt'
     $reqs = @([IO.File]::ReadAllLines($requirements) | ForEach-Object { ($_ -replace '#.*$', '').Trim() } | Where-Object { $_ })
     foreach ($r in $reqs) {
-        if ($r -notmatch '^[A-Za-z0-9._-]+==[A-Za-z0-9._-]+$') { throw "docs/art/requirements.txt: '$r' is not pinned as name==version" }
+        if ($r -notmatch '^[A-Za-z0-9._-]+==[A-Za-z0-9._-]+$') { throw "tools/requirements.txt: '$r' is not pinned as name==version" }
     }
     $pipConfig = $env:PIP_CONFIG_FILE
     $env:PIP_CONFIG_FILE = 'NUL'   # no pip.ini from this machine
@@ -218,7 +218,7 @@ try {
     Get-ChildItem -LiteralPath $offline -Recurse -File | Where-Object { $_.DirectoryName -notlike "$pssaDir*" } |
         ForEach-Object { '  offline\' + $_.FullName.Substring($offline.Length + 1) } | Out-Host
     Write-Host "  offline\powershell\PSScriptAnalyzer\$pssa\ ($(@(Get-ChildItem -LiteralPath $pssaDir -Recurse -File).Count) files)"
-    Write-Host "wrote $zipPath ($([math]::Round((Get-Item -LiteralPath $zipPath).Length / 1MB, 1)) MB)"
+    Write-Host "[ok] Wrote $zipPath ($([math]::Round((Get-Item -LiteralPath $zipPath).Length / 1MB, 1)) MB)"
 }
 finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue

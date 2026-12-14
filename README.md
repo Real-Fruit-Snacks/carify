@@ -1,28 +1,47 @@
 # carify
 
-Convert video for Uconnect USB playback, via ffmpeg
+Prepare MP4 videos for Uconnect USB playback
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/cluster-dark.svg">
-  <img alt="An instrument cluster replaying two carify runs. road-trip.mkv comes in 1080 pixels high with 6 audio channels, both needles past their redlines; when the re-encoded file is written they drop to 720 and 2, and the file is copied to the stick. Then cartoons.mkv: the video is already 720 and is copied, and only the audio needle drops from 6 to 2" src="docs/assets/cluster-light.svg" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/cover-dark.svg">
+  <img src="docs/assets/cover-light.svg" alt="Carify. A steel blue coupe follows a lakeside road at sunset." width="100%">
 </picture>
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/Real-Fruit-Snacks/carify/main/install.sh | sh
+[Compare four conversions](https://real-fruit-snacks.github.io/carify/#runs) · [Build a command](https://real-fruit-snacks.github.io/carify/#use) · [Downloads](https://github.com/Real-Fruit-Snacks/carify/releases/latest)
+
+## Get started
+
+Install [FFmpeg and ffprobe](https://ffmpeg.org/download.html). Download the [offline ZIP](https://github.com/Real-Fruit-Snacks/carify/releases/download/v1.4.0/carify-1.4.0-offline.zip), check its [SHA-256](https://github.com/Real-Fruit-Snacks/carify/releases/download/v1.4.0/SHA256SUMS.txt) and extract it.
+
+Open a terminal in the extracted folder. Replace `movie.mkv` with your video’s path.
+
+**Windows** — PowerShell 5.1 or 7
+
+```powershell
+.\carify.ps1 -In 'movie.mkv' -DryRun -NoUsb
 ```
 
-- **Stream-copy when compliant:** Probes with `ffprobe` and re-encodes only streams that fail Uconnect's common denominator (8-bit H.264 `yuv420p` ≤ 720p High@L4.1 + AAC stereo 160k), copying compliant video or audio untouched.
-- **Safe atomic writes:** Writes `<name>-car.mp4` beside the original via a `.part` file with `+faststart`; never alters the source video.
-- **Auto USB copy:** Copies the finished MP4 onto a mounted drive labelled **MOVIES** (`--no-usb` / `-NoUsb` turns it off).
-- **Cross-platform & offline:** Ships matching Bash (`carify`) and PowerShell (`carify.ps1`) scripts with zero network calls and offline release zips.
+**macOS or Linux** — Bash 3.2 or later
 
-## Documentation
+```bash
+bash ./carify --dry-run --no-usb -- 'movie.mkv'
+```
 
-- [Project Page & Interactive Replays](https://real-fruit-snacks.github.io/carify/)
-- [Install (Windows/macOS/Linux/Offline), CLI Options & Known Issues](docs/USAGE.md)
-- [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
-- [Issues](https://github.com/Real-Fruit-Snacks/carify/issues): questions and bug reports
+Remove `-DryRun` or `--dry-run` when you’re ready to save `movie-car.mp4` next to the source.
+
+## What Carify does
+
+- Copies compatible tracks and converts the rest to H.264 video and AAC audio.
+- Fits the picture within 1280 × 720 by default, preserving its proportions.
+- Keeps the first audio track. Subtitles and extra tracks are left out.
+- Runs locally with no uploads, account or telemetry.
+
+To copy the result to a drive named `MOVIES`, also remove `-NoUsb` or `--no-usb`. An existing file with the same output name on the drive will be replaced.
+
+Test a short clip while parked. USB video support varies by head unit.
+
+[Install and upgrade](docs/USAGE.md) · [Conversion rules](docs/DESIGN.md) · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/Real-Fruit-Snacks/carify/issues)
 
 ## License
 
-Free to use, modify, and share under the [MIT License](LICENSE).
+[MIT](LICENSE)

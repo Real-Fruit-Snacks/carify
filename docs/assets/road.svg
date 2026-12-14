@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="976" height="448" viewBox="-224 0 976 448">
+<title>A steel blue coupe at a lakeside bend in the last light of day</title>
+<defs>
+  <linearGradient id="road-tarmac" x2="0" y2="1">
+    <stop stop-color="#C9927C"/><stop offset=".16" stop-color="#735C60"/><stop offset=".43" stop-color="#2E374D"/><stop offset="1" stop-color="#0D1627"/>
+  </linearGradient>
+  <linearGradient id="road-glow">
+    <stop stop-color="#7189A5"/><stop offset=".35" stop-color="#FCC280"/><stop offset=".5" stop-color="#FFE3A2"/><stop offset=".78" stop-color="#F59558"/><stop offset="1" stop-color="#5C7191"/>
+  </linearGradient>
+  <linearGradient id="car-flank" x1=".1" y1="0" x2=".36" y2="1">
+    <stop stop-color="#FFF3D0"/><stop offset=".18" stop-color="#ED9D60"/><stop offset=".31" stop-color="#D88450"/><stop offset=".34" stop-color="#89BCDC"/><stop offset=".58" stop-color="#35658F"/><stop offset="1" stop-color="#0F213C"/>
+  </linearGradient>
+  <linearGradient id="car-side" x1=".16" y1="0" x2=".27" y2="1">
+    <stop stop-color="#DBEBFF"/><stop offset=".23" stop-color="#6FA0C3"/><stop offset=".38" stop-color="#355A80"/><stop offset=".76" stop-color="#183A5E"/><stop offset="1" stop-color="#060F21"/>
+  </linearGradient>
+  <linearGradient id="car-rear" x2=".04" y2="1">
+    <stop stop-color="#5784AD"/><stop offset=".23" stop-color="#213F60"/><stop offset=".6" stop-color="#122844"/><stop offset="1" stop-color="#080F1F"/>
+  </linearGradient>
+  <linearGradient id="car-glass" x1=".24" y1="1" x2=".68" y2="0">
+    <stop stop-color="#0A2039"/><stop offset=".44" stop-color="#204E70"/><stop offset=".73" stop-color="#7383A0"/><stop offset=".96" stop-color="#FFA763"/>
+  </linearGradient>
+  <linearGradient id="car-lamp">
+    <stop stop-color="#EF4223"/><stop offset=".2" stop-color="#FF9753"/><stop offset=".54" stop-color="#E2401A"/><stop offset=".82" stop-color="#FF6326"/><stop offset="1" stop-color="#FFBB51"/>
+  </linearGradient>
+  <linearGradient id="car-metal" x2=".4" y2="1">
+    <stop stop-color="#FFDAA0"/><stop offset=".3" stop-color="#98BADC"/><stop offset=".68" stop-color="#273A53"/><stop offset="1" stop-color="#516988"/>
+  </linearGradient>
+  <radialGradient id="car-halo">
+    <stop stop-color="#F05C25" stop-opacity=".78"/><stop offset="1" stop-color="#F06E2B" stop-opacity="0"/>
+  </radialGradient>
+  <g id="car-wheel">
+    <ellipse cx="-5" rx="16.8" ry="27" fill="#060B15"/>
+    <ellipse rx="16.5" ry="27.5" fill="#0B1320" stroke="#040916" stroke-width="1.4"/>
+    <ellipse rx="12.9" ry="22.3" fill="#0B1626" stroke="url(#car-metal)" stroke-width="1.8"/>
+    <g transform="scale(.58 1)" fill="url(#car-metal)">
+      <path id="car-spoke" d="M-3-4-5-20-1-21 1-7 6-20 8-19 3-3Z"/>
+      <use href="#car-spoke" transform="rotate(72)"/>
+      <use href="#car-spoke" transform="rotate(144)"/>
+      <use href="#car-spoke" transform="rotate(216)"/>
+      <use href="#car-spoke" transform="rotate(288)"/>
+    </g>
+    <ellipse rx="3.5" ry="5.7" fill="#22334C" stroke="#93AECA" stroke-width=".8"/>
+    <ellipse rx="1.3" ry="2" fill="#F06E2B"/>
+  </g>
+</defs>
+<g>
+  <path fill="#152237" d="M-224 372 46 327 323 303Q474 299 320 284L341 283Q435 287 521 313L752 345V448H-224Z"/>
+  <path fill="url(#road-tarmac)" d="M-224 375 134 331Q573 297 323 284L338 284Q487 294 456 323L752 393V448H-224Z"/>
+  <path fill="url(#road-glow)" d="M-224 372 76 334Q550 295 338 286Q586 296 109 338L-224 384Z"/>
+  <path fill="#F7BD86" d="M344 285Q488 296 454 320L752 390 752 397 449 322Q485 296 344 285Z"/>
+  <path fill="#BFA18A" d="M470 336 683 407 711 425Z"/>
+  <path fill="#FFC668" d="M395 314Q442 293 335 285Q449 293 399 314ZM390 377 644 448H578L380 378ZM72 443 175 419 113 438Z"/>
+  <path fill="#A18676" d="M-74 399 106 378 94 382ZM463 386 553 404 484 392ZM-40 442 107 419 22 435Z"/>
+  <path fill="#0C1626" opacity=".84" d="M29 447 208 413 292 401 197 425 399 406 227 441 383 429 462 448Z"/>
+  <g fill="#172A41">
+    <path d="M-89 316 59 310 201 304 201 308 63 316-89 326ZM-12 316H-2V367H-12ZM57 312H64V348H57ZM117 311H122V335H117ZM164 307H168V324H164Z"/>
+    <path d="M464 303 577 310 710 326 716 339 562 318 464 307ZM480 304H484V326H480ZM511 308H516V334H511ZM558 313H564V348H558Z"/>
+  </g>
+  <path stroke="url(#road-glow)" fill="none" stroke-width="1.4" d="M-89 316 59 310 201 304M464 303 577 310 710 326"/>
+  <path fill="#FFAC5C" d="M5 313H13V318H5ZM89 310H95V314H89ZM141 307H145V310H141ZM504 305H509V309H504ZM542 308H549V313H542Z"/>
+</g>
+<g transform="translate(-8 -1)">
+  <path fill="#050A16" opacity=".8" d="M42 420 91 409 250 377 417 362 469 371 344 396 209 422 115 427Z"/>
+  <path fill="#030916" d="M95 393 103 337 182 321 364 321 430 342 424 367 260 406 162 411Z"/>
+  <path fill="#080F1B" d="M126 380 164 384 162 406Q162 415 154 415H136Q128 415 126 407Z"/>
+  <use href="#car-wheel" transform="translate(386 357) scale(.87 .93)"/>
+  <use href="#car-wheel" transform="translate(275 383) rotate(4) scale(1.13 1.18)"/>
+  <path fill="url(#car-flank)" d="M101 337 133 326 188 297Q203 290 220 290L286 290Q304 290 317 296L359 320 403 324Q419 326 424 335L431 352 430 365 405 371Q405 331 387 330Q370 329 365 363L365 378 303 398Q306 348 277 348Q253 347 246 397L221 405 98 393 91 367Z"/>
+  <path fill="#FFC77F" d="M134 326 189 296Q206 288 231 289H276Q305 288 321 298L363 319 354 321 309 296 225 293 197 297Z"/>
+  <path fill="#0D1829" d="M187 301Q214 292 247 294L286 296 237 326 134 324Z"/>
+  <path fill="url(#car-glass)" d="M188 302Q213 294 245 296L277 297 232 323 143 322Z"/>
+  <path fill="#0D2339" opacity=".85" d="M147 322 168 312 180 315 202 305 213 311 238 302 251 309 231 323Z"/>
+  <path fill="#C5E5F3" opacity=".63" d="M169 313 192 302 233 297 209 301ZM234 315 251 303 264 301Z"/>
+  <path fill="#0D1829" d="M276 322 294 298Q300 294 312 298L358 321 359 325 270 330Z"/>
+  <path fill="url(#car-glass)" d="M279 323 297 300 302 299 296 325 276 327ZM307 299 312 300 352 321 301 325Z"/>
+  <path fill="#12293B" d="M279 326 287 319 295 321 301 325 319 314 332 320 344 319 352 321 300 326Z"/>
+  <path fill="#E8C5AA" d="M303 294 316 298 361 320 357 321 314 299Z"/>
+  <path fill="#0A1C34" d="M357 325 365 317 376 316 378 323 371 326 363 326 359 330Z"/>
+  <path fill="#FFE4B0" d="M365 317 377 316 372 319 363 320Z"/>
+  <path fill="url(#car-side)" d="M221 347 273 332 358 326 411 330 424 337 431 351 430 365 405 371Q405 331 387 330Q370 329 365 363L365 378 303 398Q306 348 277 348Q253 347 246 397L221 405Z"/>
+  <path fill="#0D223C" d="M291 335 312 332 305 336 293 338ZM302 363 363 349 317 367 307 383ZM402 345 429 342 426 356 407 364Z"/>
+  <path fill="#5586AB" d="M309 383 364 361 363 372 303 394ZM417 331 425 338 427 344 415 342Z"/>
+  <path fill="#FDD69F" d="M248 340 279 330 360 325 408 327 415 330 359 327 279 333ZM409 333 423 335 426 340 420 339Z"/>
+  <path fill="none" stroke="#0C182B" stroke-width="1.15" d="M304 327 298 351 308 382 354 368 360 343 355 324"/>
+  <path fill="#DB9D77" d="M91 337 133 324 236 325 268 330 231 345Z"/>
+  <path fill="url(#car-rear)" d="M94 335 227 339 245 359 246 397 225 405 107 402 92 390 87 379 91 361 89 349Z"/>
+  <path fill="#0A1223" d="M90 335 227 339 266 331 254 339 228 347 90 342Z"/>
+  <path stroke="#8FC1DB" fill="none" d="M90 335 227 339 267 331"/>
+  <path fill="#080E1A" d="M93 347 226 352 252 343 243 360 224 370 95 364Z"/>
+  <ellipse fill="url(#car-halo)" cx="203" cy="357" rx="71" ry="23"/>
+  <ellipse fill="url(#car-halo)" cx="120" cy="353" rx="44" ry="18"/>
+  <path fill="url(#car-lamp)" d="M96 349 225 354 253 345 246 352 226 361 96 355Z"/>
+  <path fill="#FFF0BB" d="M98 350 130 351 132 353 97 352ZM182 354 227 355 250 347 228 357 183 356Z"/>
+  <path fill="#234261" d="M88 370 227 376 247 366 245 377 228 388 86 381Z"/>
+  <path fill="#102133" d="M132 369 183 371 177 387 134 385Z"/>
+  <path fill="#ABC6D9" d="M139 373 176 374 174 383 140 382Z"/>
+  <path fill="#4B6887" d="M146 376 169 377 168 380 146 379Z"/>
+  <path fill="#060C18" d="M92 384 111 388 202 391 224 389 214 402 103 399Z"/>
+  <path fill="#A9BFCC" d="M100 389 118 390 120 395 102 394ZM196 393 217 393 213 398 195 398Z"/>
+  <path fill="#FF703A" d="M90 371 114 373 114 375 91 374ZM207 377 229 377 240 373 230 379 205 379Z"/>
+</g>
+</svg>

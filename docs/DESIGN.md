@@ -1,24 +1,42 @@
-# Design: the carify page (`docs/`) and README cluster
+# How Carify prepares an MP4
 
-## Concept
+Carify uses the same conversion rules in `carify` and `carify.ps1`. Each invocation reads one local file and produces at most one local MP4 and one USB copy.
 
-carify's whole job is fitting a video under a line: the head unit plays 8-bit H.264 at 720p or smaller with AAC stereo, and anything over that is re-encoded down to it. So the page and README cluster use a two-bay wide-dash instrument deck: **Video Stream** (frame height, Signal Crimson redline above 720) and **Audio Stream** (channels, redline above 2) sit side by side, each pairing its radial gauge with structured `IN → OUT` codec telemetry and a sharp `[RE-ENCODE]` / `[COPY]` action token. A full-width pipeline progress rail and unbroken recorded terminal output strip sit cleanly beneath the gauges (never squeezed between them). A file's real stream values sit on the dials; carify's run brings each needle back under its redline, leaving a Signal Crimson ghost needle where the input started, or leaves it where it is when it already fits.
+## Select the tracks
 
-## Brand System
+FFprobe examines `V:0`, the first video stream excluding attached cover art, and `a:0`, the first audio stream. A missing video stream stops the run. A missing audio stream produces a silent MP4 and a warning.
 
-Built on **Cyclorama Dawn `v2.1.0`** (`Real-Fruit-Snacks/rfs-brand`):
-- **Default mode:** Beacon Horizon Dark (`LX 263`, matte `#050507`) with opt-in Alabaster Day Light (`LX 512`, `#F5F7F9`) toggle synced across tabs via `localStorage['rfs-theme']`.
-- **Two chromatic poles:** Glacial Steel (`#1F547A` / `#74B8E8` / `#164669`) and Maritime Beacon Orange (`#F06E2B` / `#FF9254` / `#AD3D0A`), interpolated strictly in Cartesian `in oklab`.
-- **Semantic signals:** Mint (`#3DDC97` / `#127247`) for `Fits` and `[ok]`, Amber (`#FFC247` / `#885800`) for warnings, and **Signal Crimson** (`#FF5C6C` / `#B91C2E`) for the gauge redlines, `Over`, ghost needles, limit table divider, and CLI errors.
-- **Typography:** Self-hosted variable WOFF2 only — `Big Shoulders Stencil` (display titles, section headings, dial readouts), `Albert Sans` (UI and prose), and `Azeret Mono` (commands, terminal output, instrument telemetry).
-- **Shell & scrollbars:** Uses `.rfs-shell` + `.rfs-shell-header` + `.rfs-scroll-region` so the vertical scrollbar begins strictly below the header hairline.
+| Track | When Carify copies it | Otherwise |
+| --- | --- | --- |
+| Video | H.264, 8-bit `yuv420p`, Constrained Baseline, Baseline, Main or High, level 4.1 or below, within both frame limits | Encode with libx264 High, CRF 20, veryfast preset, limited range and 8-bit 4:2:0 |
+| Audio | AAC with one or two channels | Encode AAC stereo at 160 kb/s |
 
-## README cluster & CI check
+Both decisions are independent. FFmpeg packages the selected tracks in an MP4, copies input metadata and moves the index to the front with `+faststart`. Additional audio, subtitles, attachments and data streams stay out of the result.
 
-`docs/art/make-art.py` draws `docs/assets/cluster-{dark,light}.svg` with text converted to paths from `docs/fonts/`, writes `docs/runs.js`, and fills the `<!-- art:* -->` markers in `docs/index.html` and `README.md`.
+HDR content marked PQ or HLG triggers a warning. Carify doesn’t tone-map the picture. Setting a high resolution or using a high frame rate can exceed a decoder’s limits even when a stream advertises level 4.1.
 
-`docs/art/record.py` generates four test clips with ffmpeg and records carify on each. `.github/workflows/test.yml` (`art` job) re-records them on Ubuntu 24.04, checks `docs/art/runs.json`, runs `docs/art/make-art.py`, and verifies zero git diff.
+## Fit the frame
 
-## Cover & social preview
+The height limit rounds down to an even number. Carify multiplies by 16/9, drops the fractional part and rounds an odd width up to the next even value. FFmpeg scales down within those bounds and preserves the display aspect ratio. A stream that fits already keeps its dimensions.
 
-`docs/assets/cover-{dark,light}.{svg,png}` and `docs/assets/social-{dark,light}.png` are generated from `docs/assets/cover.toml` using `rfs-brand/tools/make-cover.py`.
+| Example input | Default result | Work |
+| --- | --- | --- |
+| 1920 × 1080 HEVC, 10-bit, AC-3 5.1 | 1280 × 720 H.264, AAC stereo | Convert both tracks |
+| 1280 × 720 H.264, AC-3 5.1 | 1280 × 720 H.264, AAC stereo | Convert audio |
+| 1080 × 1920 H.264, AAC stereo | 406 × 720 H.264, AAC stereo | Resize video |
+| 1280 × 720 H.264, AAC stereo | 1280 × 720 H.264, AAC stereo | Copy both tracks |
+
+The [interactive comparison](https://real-fruit-snacks.github.io/carify/#runs) uses these four synthetic clips. The landscape illustrates output proportions. Replay highlights each decision in turn. It does not measure encoding speed.
+
+## Protect each file
+
+1. Reject a missing input, an output folder that doesn’t exist or an output path pointing back to the input. Bash and Unix PowerShell compare file identities with `-ef`. On Windows, PowerShell compares volume and file IDs using read-only handles.
+2. Reserve a temporary sibling of the requested output. Encode there, then move the result into place. Without the force option, a competing output stops the run.
+3. If USB copying is enabled, look in `CARIFY_USB_DIR` first. Otherwise PowerShell on Windows queries logical disks labeled `MOVIES`. Bash and PowerShell on Unix look for `MOVIES` under `/run/media/$USER`, `/media/$USER`, `/media` and `/Volumes`.
+4. Protect the input again before copying. Skip a target that is the local output. For another target, stage a copy on that drive, check its byte count and replace the older file only after the copy succeeds. Matching lengths detect truncated writes, not every form of corruption.
+
+A normal interruption cleans up the current run’s temporary file. Power loss or forced termination can leave a hidden `.part` or `.carify-…` file. Check that no conversion is active before removing a leftover.
+
+## Privacy and playback
+
+Conversions do not contact a server. Commands and diagnostics include file paths. Input metadata can contain identifying information. Review it before sharing a video or posting a log. See the [usage guide](USAGE.md) for setup, flags and troubleshooting.

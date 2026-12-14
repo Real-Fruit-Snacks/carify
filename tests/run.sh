@@ -132,8 +132,8 @@ head -c 50000 /dev/urandom > broken.mkv
 
 echo "cases..."
 log=$(run --no-usb ok.mp4 2>&1)
-check "compliant file: both streams copied"  grep -q 'video  copy' <<< "$log"
-check "compliant file: audio copied"         grep -q 'audio  copy' <<< "$log"
+check "compliant file: both streams copied"  grep -Fq '[ok] Video   Copy H.264 without re-encoding' <<< "$log"
+check "compliant file: audio copied"         grep -Fq '[ok] Audio   Copy AAC without re-encoding' <<< "$log"
 check "compliant file: default name"         test -f ok-car.mp4
 check "compliant file: faststart"            moov_first ok-car.mp4
 check "compliant file: video stays h264"     test "$(f ok-car.mp4 v:0 codec_name)" = h264
@@ -178,7 +178,16 @@ check "--force, output can't be replaced: old file not copied"   not grep -qsF '
 check "--force, output can't be replaced: no temp file left"     no_temp stuck-car.mp4
 log=$(run --no-usb missing.mp4 2>&1)
 check "missing input: file not found"        grep -q 'file not found' <<< "$log"
+run --no-usb missing.mp4 >/dev/null 2>&1
+check "missing input file: status 1" test $? -eq 1
+run --no-usb --max-height 99 ok.mp4 >/dev/null 2>&1
+check "height too small: status 2" test $? -eq 2
+run --no-usb --max-height 4321 ok.mp4 >/dev/null 2>&1
+check "height too large: status 2" test $? -eq 2
+run --no-usb --max-height 0720 ok.mp4 leading.mp4 >/dev/null 2>&1
+check "leading zero: base ten height" test $? -eq 0
 log=$(run --no-usb < /dev/null 2>&1)
+check "no input: usage status 2" test $? -eq 2
 check "no input given: not taken for a missing file" not grep -q 'file not found' <<< "$log"
 
 run --no-usb hevc10.mkv >/dev/null 2>&1
@@ -197,7 +206,7 @@ check "1080p: scaled to 1280x720"            test "$(f full-hd-car.mp4 v:0 width
 run --no-usb wide.mp4 >/dev/null 2>&1
 check "wide 1920x360: fits 1280 wide"        test "$(f wide-car.mp4 v:0 width,height)" = "1280,240"
 log=$(run --no-usb --force --max-height 1080 full-hd.mp4 2>&1)
-check "--max-height 1080: 1080p copied"      grep -q 'video  copy' <<< "$log"
+check "--max-height 1080: 1080p copied"      grep -Fq '[ok] Video   Copy H.264 without re-encoding' <<< "$log"
 check "--max-height 1080: size kept"         test "$(f full-hd-car.mp4 v:0 width,height)" = "1920,1080"
 run --no-usb --force --max-height abc full-hd.mp4 >/dev/null 2>&1
 check "--max-height rejects non-numbers"     test $? -ne 0
@@ -219,14 +228,14 @@ check "4:2:2: re-encoded to 4:2:0"           test "$(f hi422-car.mp4 v:0 pix_fmt
 run --no-usb fullrange.mp4 >/dev/null 2>&1
 check "full range: re-encoded to limited range" test "$(f fullrange-car.mp4 v:0 pix_fmt)" = yuv420p
 log=$(run --no-usb fullrange-car.mp4 2>&1)
-check "full range: the output is copied next time" grep -q 'video  copy' <<< "$log"
+check "full range: the output is copied next time" grep -Fq '[ok] Video   Copy H.264 without re-encoding' <<< "$log"
 run --no-usb mpeg2-main.mp4 >/dev/null 2>&1
 check "mpeg2 4:2:0 Main: re-encoded to h264" test "$(f mpeg2-main-car.mp4 v:0 codec_name)" = h264
 run --no-usb ac3-stereo.mp4 >/dev/null 2>&1
 check "stereo ac3: re-encoded to aac"        test "$(f ac3-stereo-car.mp4 a:0 codec_name)" = aac
 
 log=$(run --no-usb covered.mkv 2>&1)
-check "attachment: video copied"             grep -q 'video  copy' <<< "$log"
+check "attachment: video copied"             grep -Fq '[ok] Video   Copy H.264 without re-encoding' <<< "$log"
 check "attachment: dropped from output"      test "$(streams covered-car.mp4)" = "video audio"
 songs=(song.*); song="${songs[0]}"
 log=$(run --no-usb "$song" 2>&1)
@@ -310,12 +319,46 @@ printf 'an older copy' > usb/out-usb-again.mp4
 CARIFY_USB_DIR=usb run ok.mp4 out-usb-again.mp4 >/dev/null 2>&1
 check "usb: replaces an older copy on the stick" test $? -eq 0
 check "usb: the stick's copy is the new file"  cmp -s out-usb-again.mp4 usb/out-usb-again.mp4
-if [[ "$target" != bash ]]; then
-    mkdir -p usb/out-usb-blocked.mp4     # a folder where the copy should go, so the copy fails
-    log=$(CARIFY_USB_DIR=usb run ok.mp4 out-usb-blocked.mp4 2>&1)
-    check "usb: failed copy gives its reason"    grep -q 'copy to .* failed: .' <<< "$log"
-    check "usb: failed copy reason has no PowerShell wrapper" not grep -q 'Exception calling' <<< "$log"
+mkdir -p usb/out-usb-blocked.mp4
+log=$(CARIFY_USB_DIR=usb run ok.mp4 out-usb-blocked.mp4 2>&1)
+check "usb: folder at destination fails" test $? -eq 1
+check "usb: failed copy gives its reason" grep -q 'copy to .* failed: .' <<< "$log"
+check "usb: failure has no PowerShell wrapper" not grep -q 'Exception calling' <<< "$log"
+check "usb: blocked copy keeps local output" test -s out-usb-blocked.mp4
+check "usb: destination folder unchanged" test -z "$(ls -A usb/out-usb-blocked.mp4)"
+
+# Matching file names can point the USB copy straight back at the input.
+mkdir -p local
+cp ok.mp4 usb/source.mp4
+log=$(CARIFY_USB_DIR=usb run --force usb/source.mp4 local/source.mp4 2>&1)
+check "usb: never overwrite the source, even with force" test $? -eq 1
+check "usb: source is byte-identical" cmp -s usb/source.mp4 ok.mp4
+check "usb: collision keeps local MP4" test -s local/source.mp4
+check "usb: collision explains the outcome" grep -Fq 'USB copy would overwrite the input' <<< "$log"
+if ln usb/source.mp4 usb/linked.mp4 2>/dev/null; then
+    CARIFY_USB_DIR=usb run --force usb/source.mp4 local/linked.mp4 >/dev/null 2>&1
+    check "usb: input hard link refused" test $? -eq 1
+    check "usb: hard link still points to input" test usb/source.mp4 -ef usb/linked.mp4
+    check "usb: linked input is unchanged" cmp -s usb/source.mp4 ok.mp4
 fi
+if [[ "$target" == bash ]]; then
+    mkdir -p wrappers
+    cat > wrappers/cp <<'SH'
+#!/usr/bin/env bash
+printf 'partial' > "${!#}"
+exit "$COPY_RESULT"
+SH
+    chmod +x wrappers/cp
+    for result in 0 1; do
+        printf 'previous copy' > usb/short.mp4
+        COPY_RESULT="$result" PATH="$PWD/wrappers:$PATH" CARIFY_USB_DIR=usb run --force ok.mp4 short.mp4 >/dev/null 2>&1
+        check "usb: short copy (cp status $result) fails" test $? -eq 1
+        check "usb: older version survives" test "$(cat usb/short.mp4)" = "previous copy"
+        check "usb: local file survives" test -s short.mp4
+    done
+fi
+parts=(usb/.carify-*)
+check "usb: no unfinished transfers" test ! -e "${parts[0]}"
 
 check "--version"                            grep -Eq '^carify [0-9]+\.[0-9]+\.[0-9]+$' <<< "$(run --version 2>&1 | tr -d '\r')"
 run --version >/dev/null 2>&1
@@ -327,7 +370,7 @@ check "captured stderr: no colour, even in a colour terminal" not grep -qF $'\e[
 
 if [[ "$target" != bash ]]; then
     syntax=$(cd "$root" && "$target" -NoProfile -ExecutionPolicy Bypass -Command 'Get-Command ./carify.ps1 -Syntax' 2>&1 | tr -d '\r')
-    check "help: the input file is required"     grep -qE '^(\./)?carify\.ps1 \[-In\] <string> ' <<< "$syntax"
+    check "help: -Help is a form of its own" grep -qxE '(\./)?carify\.ps1 -Help \[<CommonParameters>\]' <<< "$syntax"
     check "help: -Version is a form of its own"  grep -qxE '(\./)?carify\.ps1 -Version \[<CommonParameters>\]' <<< "$syntax"
 fi
 
@@ -357,7 +400,7 @@ exit $code
 PS
     # console_err [NAME=value...]: what carify.ps1 shows on a console for a missing input
     console_err() {
-        env -u NO_COLOR -u WT_SESSION -u TERM_PROGRAM -u CARIFY_THEME -u CARIFY_TEST_PS_MAJOR "$@" \
+        env -u NO_COLOR -u WT_SESSION -u TERM_PROGRAM -u CARIFY_THEME -u CARIFY_TEST_PS_MAJOR -u TERM "$@" \
             "$target" -NoProfile -ExecutionPolicy Bypass -File console-run.ps1 "$root/carify.ps1" 2>&1 | tr -d '\r'
     }
     night_err=$'\e[38;2;255;92;108m' day_err=$'\e[38;2;185;28;46m'
@@ -365,6 +408,8 @@ PS
     check "console, VS Code terminal: coloured"           grep -qF "$night_err" <<< "$(console_err TERM_PROGRAM=vscode)"
     check "console, PowerShell 7: coloured"               grep -qF "$night_err" <<< "$(console_err CARIFY_TEST_PS_MAJOR=7)"
     check "console, CARIFY_THEME=dayshift: dayshift colours" grep -qF "$day_err" <<< "$(console_err WT_SESSION=1 CARIFY_THEME=dayshift)"
+    log=$(console_err WT_SESSION=1 TERM=dumb)
+    check "console, TERM=dumb: no colour codes"            not grep -qF $'\e[' <<< "$log"
     log=$(console_err WT_SESSION=1 NO_COLOR=1)
     check "console, NO_COLOR: message still shown"       grep -q 'file not found' <<< "$log"
     check "console, NO_COLOR: no colour codes"            not grep -qF $'\e[' <<< "$log"
@@ -429,9 +474,9 @@ if [[ "$target" == bash ]]; then
     check "install.sh: piped to sh, ignores the carify in the folder" test "$("$work/bin4/carify" --version 2>/dev/null)" != "carify 9.9.9"
 fi
 
-# install.ps1 the same way. On Windows it also adds its folder to the user PATH in the registry,
-# so there it is left to the offline workflow, which runs it on a throwaway runner.
-if [[ "$target" != bash && -z "$windows" ]]; then
+# Run the installer with isolated paths and no persistent shell changes.
+if [[ "$target" != bash ]]; then
+    export CARIFY_NO_PATH=1
     mkdir -p "$work/unzipped-ps"
     sed "s/^\(.CarifyVersion = '\)[^']*'/\19.9.9'/" "$root/carify.ps1" > "$work/unzipped-ps/carify.ps1"
     cp "$root/install.ps1" "$work/unzipped-ps/install.ps1"
@@ -441,51 +486,31 @@ if [[ "$target" != bash && -z "$windows" ]]; then
     check "install.ps1: piped to iex, ignores the carify.ps1 in the folder" not grep -qsF "= '9.9.9'" "$work/psbin2/carify.ps1"
 fi
 
-# install.ps1 decides on the execution policy saved for the user or the machine, not this process's:
-# run as "powershell -ExecutionPolicy Bypass -File .\install.ps1", Get-ExecutionPolicy says Bypass.
-# Only its policy functions run here, read out of install.ps1, with Get-ExecutionPolicy and
-# Set-ExecutionPolicy standing in for the real ones on made-up scopes, so nothing is changed.
+# Replay several saved policies with an in-memory provider. The installer is
+# allowed to report restrictions but must leave them alone.
 if [[ "$target" != bash ]]; then
+    check "install.ps1: never writes policy" not grep -Eq 'Set-ExecutionPolicy' "$root/install.ps1"
     cat > policy.ps1 <<'PS'
-param([string]$Install, [string]$Call, [string]$Scopes, [switch]$Overridden)
-$fake = @{}
-foreach ($pair in $Scopes -split ',') { $k, $v = $pair -split '=', 2; if ($k) { $fake[$k] = $v } }
-function Get-ExecutionPolicy([string]$Scope) { if ($fake.ContainsKey($Scope)) { $fake[$Scope] } else { 'Undefined' } }
-# Like the real one: saved, then an error when a more specific scope (this process's) overrides it
-function Set-ExecutionPolicy {
-    [CmdletBinding()] param([Parameter(Position = 0)][string]$ExecutionPolicy, [string]$Scope, [switch]$Force)
-    $fake[$Scope] = $ExecutionPolicy
-    if ($Overridden) { throw 'the setting is overridden by a policy defined at a more specific scope' }
-}
+param([string]$Install)
 $ast = [Management.Automation.Language.Parser]::ParseFile($Install, [ref]$null, [ref]$null)
-foreach ($name in 'Get-SavedExecutionPolicy', 'Enable-LocalScript') {
+foreach ($name in 'Get-SavedExecutionPolicy', 'Show-ScriptPolicy') {
     $fn = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and
         $n.Name -eq $name }, $true)
-    if (-not $fn) { "install.ps1 has no $name"; exit 1 }
     . ([scriptblock]::Create($fn.Extent.Text))
 }
-& $Call
-if ($Call -eq 'Enable-LocalScript') { "CurrentUser: $(Get-ExecutionPolicy -Scope CurrentUser)" }
+function Get-ExecutionPolicy([string]$Scope) { if ($fake.ContainsKey($Scope)) { $fake[$Scope] } else { 'Undefined' } }
+foreach ($fake in @(@{}, @{MachinePolicy='AllSigned';CurrentUser='RemoteSigned'},
+        @{UserPolicy='Restricted';Process='Bypass'}, @{CurrentUser='RemoteSigned';LocalMachine='Restricted'})) {
+    Get-SavedExecutionPolicy
+    Show-ScriptPolicy
+}
 PS
-    policy() {  # policy <function> <scopes> [-Overridden]
-        "$target" -NoProfile -ExecutionPolicy Bypass -File policy.ps1 "$root/install.ps1" "$@" 2>&1 | tr -d '\r'
-    }
-    saved() { policy Get-SavedExecutionPolicy "$1"; }
-    check "install.ps1: under -ExecutionPolicy Bypass, the saved policy" \
-        test "$(saved Process=Bypass,LocalMachine=Restricted)" = Restricted
-    check "install.ps1: the user's policy before the machine's" \
-        test "$(saved Process=Bypass,CurrentUser=RemoteSigned,LocalMachine=Restricted)" = RemoteSigned
-    check "install.ps1: Group Policy before both" \
-        test "$(saved MachinePolicy=AllSigned,CurrentUser=RemoteSigned)" = AllSigned
-    check "install.ps1: nothing saved is Undefined" test "$(saved Process=Bypass)" = Undefined
-    log=$(policy Enable-LocalScript Process=Bypass,LocalMachine=Restricted -Overridden)
-    check "install.ps1: Restricted machine, run with Bypass: sets RemoteSigned" grep -qx 'CurrentUser: RemoteSigned' <<< "$log"
-    check "install.ps1: Restricted machine, run with Bypass: says it did" grep -q '^set execution policy to RemoteSigned' <<< "$log"
-    log=$(policy Enable-LocalScript MachinePolicy=Restricted)
-    check "install.ps1: Restricted by Group Policy: says it could not" grep -q '^note: execution policy is Restricted' <<< "$log"
-    log=$(policy Enable-LocalScript Process=Bypass,CurrentUser=RemoteSigned)
-    check "install.ps1: already RemoteSigned: says nothing" test "$log" = 'CurrentUser: RemoteSigned'
-    check "install.ps1: runs Enable-LocalScript"   grep -q '^ *Enable-LocalScript |' "$root/install.ps1"
+    log=$("$target" -NoProfile -File policy.ps1 "$root/install.ps1" | tr -d '\r')
+    check "install.ps1: saved scope order" test "$(grep -v '^\[' <<< "$log")" = "$(printf 'Undefined\nAllSigned\nRestricted\nRemoteSigned')"
+    for policy in Undefined AllSigned Restricted; do
+        check "install.ps1: warns about $policy" grep -qF "[!] Execution policy $policy" <<< "$log"
+    done
+    check "install.ps1: no warning for RemoteSigned" not grep -qF "[!] Execution policy RemoteSigned" <<< "$log"
 fi
 
 echo "$pass passed, $fail failed"
