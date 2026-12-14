@@ -37,14 +37,14 @@ jobs:
       version: ${{ steps.zip.outputs.version }}
       ffmpeg: ${{ steps.versions.outputs.ffmpeg }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Versions
         id: versions
         shell: bash
         run: |
           grep -E '^[A-Z0-9_]+=' tools/versions.env | tr -d '\r' >> "$GITHUB_ENV"
           echo "ffmpeg=$(sed -n 's/^FFMPEG_CHOCO_VERSION=//p' tools/versions.env | tr -d '\r')" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Dev kit
@@ -59,9 +59,23 @@ jobs:
           git -c core.autocrlf=false -c core.eol=lf archive --format=zip --prefix="carify-$v/" \
             -o "dist/carify-$v-offline.zip" HEAD carify carify.ps1 install.ps1 install.sh README.md LICENSE CHANGELOG.md docs/USAGE.md
           python -m zipfile -l "dist/carify-$v-offline.zip"
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          forbidden = {'agents.md', 'agents.override.md', '.codex', '.env', 'psgetmoduleinfo.xml',
+                       '.git', '.venv', '__pycache__', 'thumbs.db', '.ds_store'}
+          for archive in sorted(Path('dist').glob('*.zip')):
+              with ZipFile(archive) as zipfile:
+                  for entry in zipfile.infolist():
+                      parts = set(entry.filename.lower().split('/'))
+                      if parts & forbidden or b'\\users\\runneradmin\\' in zipfile.read(entry).lower():
+                          raise SystemExit(f'[x] Unexpected builder or local file in {archive.name}: {entry.filename}')
+                  print(f'[ok] Checked {len(zipfile.infolist())} entries in {archive.name}')
+          PY
           ls -l dist
           echo "version=$v" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: offline-downloads
           path: dist/*.zip
@@ -79,7 +93,7 @@ jobs:
       VERSION: ${{ needs.build.outputs.version }}
     steps:
       # No checkout: everything below runs from the unzipped kit.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: offline-downloads
           path: ${{ runner.temp }}/downloads
@@ -98,7 +112,7 @@ jobs:
           Get-ChildItem -LiteralPath "$kit\offline" -Recurse -File | Where-Object FullName -notlike '*\PSScriptAnalyzer\*' | ForEach-Object FullName
 
       # The toolchains, which the kit names but doesn't carry, installed while there is a network
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: ffmpeg
@@ -206,7 +220,7 @@ jobs:
       VERSION: ${{ needs.build.outputs.version }}
     steps:
       # No checkout: everything below runs from the unzipped download.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: offline-downloads
           path: ${{ runner.temp }}/downloads
