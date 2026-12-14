@@ -55,8 +55,8 @@ dry() {
 }
 code() { cat "$logs/$1.rc"; }
 # the probe, plan and warning lines of a run's stderr
-planned() { grep -E '^(probe|video|audio|warn) ' "$logs/$1.err"; }
-errors() { grep -E '^error ' "$logs/$1.err"; }
+planned() { grep -E '^\[(i|ok|!)\] (Source|Video|Audio|Check) ' "$logs/$1.err"; }
+errors() { grep -E '^\[x\] Error ' "$logs/$1.err"; }
 # stdout with each file: argument cut down to its file name (each script spells the folder its own way),
 # and the run's process ID taken out of the temp file's name (.ok-car.mp4.1234.part)
 args() { sed -E 's#^file:.*[/\\]#file:#; s#\.[0-9]+\.part$#.part#' "$logs/$1.out"; }
@@ -80,7 +80,7 @@ lines() { printf '%s\n' "$@"; }
 empty_dir() { [[ -d "$1" && -z "$(ls -A "$1")" ]]; }
 
 # the ffmpeg command, one argument per line
-cmd_head() { lines ffmpeg -hide_banner -nostdin -loglevel warning -stats -y -i "file:$1" -map 0:V:0; }
+cmd_head() { lines ffmpeg -hide_banner -nostdin -loglevel warning -nostats -y -i "file:$1" -map 0:V:0; }
 cmd_tail() { lines -sn -dn -map_metadata 0 -movflags +faststart -f mp4 "file:$1"; }
 scale720="scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv"
 scale1080="scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv"
@@ -140,19 +140,19 @@ dry broken_real --no-usb broken.mkv
 echo "cases..."
 check "ok.mp4: exits 0 with the probe, video and audio lines on stderr" eval '
     [[ $(code ok) -eq 0 ]] &&
-    [[ "$(planned ok)" == "$(lines "probe  video h264/yuv420p/High 640x360  audio aac 2ch" "video  copy" "audio  copy")" ]]'
+    [[ "$(planned ok)" == "$(lines "[i] Source   video h264/yuv420p/High 640x360  audio aac 2ch" "[ok] Video   Copy H.264 without re-encoding" "[ok] Audio   Copy AAC without re-encoding")" ]]'
 check "hevc10.mkv: re-encode plan lines for video and audio" eval '
     [[ $(code hevc) -eq 0 ]] &&
-    [[ "$(grep -E "^(video|audio) " "$logs/hevc.err")" == "$(lines "video  re-encode to H.264 High 8-bit, fits 1280x720 (slow)" "audio  re-encode to AAC stereo 160k")" ]]'
+    [[ "$(grep -E "^\[(ok|i)\] (Video|Audio) " "$logs/hevc.err")" == "$(lines "[i] Video    Encode H.264 High, 8-bit, up to 1280x720" "[i] Audio    Encode AAC stereo at 160 kb/s")" ]]'
 check "no audio stream: warns and still exits 0" eval '
-    [[ $(code silent) -eq 0 ]] && grep -Fxq "warn   no audio stream; the output will be silent" "$logs/silent.err"'
+    [[ $(code silent) -eq 0 ]] && grep -Fxq "[!] Check    no audio stream. The MP4 will be silent." "$logs/silent.err"'
 check "no audio stream: same plan and warning lines as a normal run, in order" eval '
     [[ $(code silent) -eq 0 ]] && [[ -n "$(planned silent_real)" ]] &&
     [[ "$(planned silent)" == "$(planned silent_real)" ]]'
 check "--max-height 1080 full-hd.mp4: video copy" eval '
-    [[ $(code fhd_first) -eq 0 ]] && grep -Fxq "video  copy" "$logs/fhd_first.err"'
+    [[ $(code fhd_first) -eq 0 ]] && grep -Fxq "[ok] Video   Copy H.264 without re-encoding" "$logs/fhd_first.err"'
 check "--dry-run before or after the other options: same output" eval '
-    [[ $(code fhd_first) -eq 0 && $(code fhd_last) -eq 0 ]] && grep -Fxq "video  copy" "$logs/fhd_last.err" &&
+    [[ $(code fhd_first) -eq 0 && $(code fhd_last) -eq 0 ]] && grep -Fxq "[ok] Video   Copy H.264 without re-encoding" "$logs/fhd_last.err" &&
     [[ "$(args fhd_first)" == "$(args fhd_last)" ]] && cmp -s "$logs/fhd_first.err" "$logs/fhd_last.err"'
 
 check "ok.mp4: stdout is the ffmpeg command, one argument per line" eval '
@@ -176,17 +176,18 @@ check "dry run: nothing copied to CARIFY_USB_DIR without --no-usb" eval '
     [[ $(code a3) -eq 0 ]] && grep -Fxq ffmpeg "$logs/a3.out" && empty_dir a3/usb'
 check "dry run with an output name: no out.mp4" eval '
     [[ $(code a3_out) -eq 0 ]] && grep -Fxq ffmpeg "$logs/a3_out.out" && test ! -e a3/out.mp4 && empty_dir a3/usb'
-check "dry run: no wrote or usb line" eval '
-    [[ $(code a3) -eq 0 ]] && grep -q "^probe " "$logs/a3.err" && ! grep -Eq "^(wrote|usb) " "$logs/a3.err"'
+check "dry run: shows the USB plan without claiming any writes" eval '
+    [[ $(code a3) -eq 0 ]] && grep -qF "[i] Source " "$logs/a3.err" &&
+    grep -qF "[i] USB" "$logs/a3.err" && ! grep -Eq "^\[ok\] (Saved|USB) " "$logs/a3.err"'
 
 check "hevc10.mkv: probe and plan lines" eval '
-    [[ "$(planned hevc)" == "$(lines "probe  video hevc/yuv420p10le/Main 10 1920x1080  audio ac3 6ch" "video  re-encode to H.264 High 8-bit, fits 1280x720 (slow)" "audio  re-encode to AAC stereo 160k")" ]]'
+    [[ "$(planned hevc)" == "$(lines "[i] Source   video hevc/yuv420p10le/Main 10 1920x1080  audio ac3 6ch" "[i] Video    Encode H.264 High, 8-bit, up to 1280x720" "[i] Audio    Encode AAC stereo at 160 kb/s")" ]]'
 check "hevc10.mkv: ffmpeg arguments" eval '[[ "$(args hevc)" == "$want_hevc" ]]'
 check "silent.mp4: probe, plan and warning lines" eval '
-    [[ "$(planned silent)" == "$(lines "probe  video h264/yuv420p/High 640x360  audio none" "video  copy" "warn   no audio stream; the output will be silent")" ]]'
+    [[ "$(planned silent)" == "$(lines "[i] Source   video h264/yuv420p/High 640x360  audio none" "[ok] Video   Copy H.264 without re-encoding" "[!] Check    no audio stream. The MP4 will be silent.")" ]]'
 check "silent.mp4: ffmpeg arguments, -an included" eval '[[ "$(args silent)" == "$want_silent" ]]'
 check "--max-height 1080 full-hd.mp4: plan lines" eval '
-    [[ "$(grep -E "^(video|audio) " "$logs/fhd_first.err")" == "$(lines "video  copy" "audio  copy")" ]]'
+    [[ "$(grep -E "^\[(ok|i)\] (Video|Audio) " "$logs/fhd_first.err")" == "$(lines "[ok] Video   Copy H.264 without re-encoding" "[ok] Audio   Copy AAC without re-encoding")" ]]'
 check "--max-height 1080 full-hd.mp4: ffmpeg arguments" eval '[[ "$(args fhd_first)" == "$want_fhd" ]]'
 check "file: lines name the input file and its temp file" eval '
     [[ "$(path_of "$(input_arg hevc)")" -ef hevc10.mkv ]] &&
@@ -195,10 +196,10 @@ check "file: lines name the input file and its temp file" eval '
 check "missing input: non-zero exit, file not found" eval '
     [[ $(code missing) -ne 0 ]] && grep -Fq "file not found: missing.mp4" "$logs/missing.err"'
 check "existing output: refused with output already exists, left unchanged" eval '
-    [[ $(code exists) -ne 0 ]] && grep -q "^error .*output already exists" "$logs/exists.err" &&
+    [[ $(code exists) -ne 0 ]] && grep -q "^\[x\] Error .*output already exists" "$logs/exists.err" &&
     cmp -s exists/ok-car.mp4 "$logs/ok-car.mp4.before"'
 check "existing output with --force: plan printed, exit 0" eval '
-    [[ $(code exists_force) -eq 0 ]] && grep -Fxq "video  copy" "$logs/exists_force.err" &&
+    [[ $(code exists_force) -eq 0 ]] && grep -Fxq "[ok] Video   Copy H.264 without re-encoding" "$logs/exists_force.err" &&
     grep -Fxq ffmpeg "$logs/exists_force.out"'
 check "existing output with --force: left unchanged" eval '
     [[ $(code exists_force) -eq 0 ]] && cmp -s exists/ok-car.mp4 "$logs/ok-car.mp4.before"'

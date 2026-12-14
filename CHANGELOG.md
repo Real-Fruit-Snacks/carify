@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.4.0
+
+- Preserve the source if a USB copy points back to it, including through a hard link. Keep the local MP4 when the USB step fails.
+- Stage USB copies beside the destination and compare byte counts before replacing a previous file. Failed transfers leave the previous copy in place.
+- Compare file identities without modifying timestamps. PowerShell replaces an existing local output without deleting it first.
+- Preview the destination, video and audio decisions in both shells. Redirected logs omit progress updates. Dry runs still print one FFmpeg argument per line to standard output.
+- Use the same 144–4320 pixel height range in both shells. Carify reports usage errors with exit code 2 and runtime errors with 1.
+- Report Windows execution policy restrictions without changing the policy. Set `CARIFY_NO_PATH=1` to keep PATH unchanged.
+- Add the command builder, four conversion examples, updated artwork, a dedicated car icon and the usage guide in the offline ZIP.
+
 ## v1.3.0
 
 Added

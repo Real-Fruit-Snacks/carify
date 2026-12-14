@@ -1,0 +1,14 @@
+name: Request a private contact
+description: Ask the maintainer how to get in touch privately
+title: Request for a private reporting channel
+body:
+  - type: markdown
+    attributes:
+      value: This issue is public. Leave the title as written and keep all technical details, filenames, logs and attachments private.
+  - type: checkboxes
+    id: request
+    attributes:
+      label: Contact request
+      options:
+        - label: I would like a way to reach the maintainer privately.
+          required: true

@@ -5,32 +5,34 @@
 # https://github.com/Real-Fruit-Snacks/carify - MIT
 set -euo pipefail
 
-CARIFY_VERSION="1.3.0"
+CARIFY_VERSION="1.4.0"
 
 usage() {
     cat <<USAGE
-usage: carify [options] <video> [output.mp4]
+Carify  $CARIFY_VERSION
+Prepare an MP4 for Uconnect USB playback.
 
-options:
-  -f, --force             overwrite the output file if it already exists
-      --dry-run           print the plan and the ffmpeg command, convert nothing
-      --max-height <px>   largest frame height to allow (default 720;
-                          width limit is height x 16/9)
-      --no-usb            don't copy the result to a USB stick labelled MOVIES
-  -V, --version           print the version
-  -h, --help              show this help
+Usage   carify [options] <video> [output.mp4]
+Plan    carify --dry-run "road trip.mkv"
+Save    carify --no-usb "road trip.mkv"
 
-output defaults to <video-name>-car.mp4 next to the input.
-environment:
-  CARIFY_USB_DIR   copy here instead of looking for a stick labelled MOVIES
-  CARIFY_THEME     dayshift on light terminals (default nightshift)
-  NO_COLOR         set to anything for plain output
+  --dry-run           Show the plan and FFmpeg arguments without writing.
+  --no-usb            Save the MP4 locally and skip the USB copy.
+  --max-height <px>   Limit height to 144-4320 px (default 720, width 16:9).
+  -f, --force         Allow replacement of an existing local output.
+  -V, --version       Print the version.
+  -h, --help          Show this help.
+
+Carify saves <video-name>-car.mp4 next to the source. If a drive named
+MOVIES is present, it also replaces the same-named file on that drive.
+Set CARIFY_USB_DIR to use a different folder, CARIFY_THEME=light for a
+light terminal, or NO_COLOR=1 for plain output.
 USAGE
 }
 
 # --- output --------------------------------------------------------------
-# Cyclorama Dawn v2.1.0 palette (RFS). Status goes to stderr; colour only on a TTY.
-c_tag='' c_ok='' c_warn='' c_err='' c_mute='' c_off=''
+# Use the RFS status colors only on interactive terminals.
+c_tag='' c_ok='' c_warn='' c_err='' c_info='' c_off=''
 if [[ -t 2 && -z "${NO_COLOR:-}" && "${TERM:-}" != dumb ]]; then
     theme="${CARIFY_THEME:-}"
     if [[ -z "$theme" ]]; then
@@ -39,26 +41,26 @@ if [[ -t 2 && -z "${NO_COLOR:-}" && "${TERM:-}" != dumb ]]; then
     if [[ "${COLORTERM:-}" == truecolor || "${COLORTERM:-}" == 24bit ]]; then
         if [[ "$theme" == dayshift || "$theme" == light ]]; then
             c_tag=$'\e[38;2;173;61;10m'  c_ok=$'\e[38;2;18;114;71m'   c_warn=$'\e[38;2;136;88;0m'
-            c_err=$'\e[38;2;185;28;46m'  c_mute=$'\e[38;2;82;91;105m'
+            c_err=$'\e[38;2;185;28;46m'  c_info=$'\e[38;2;24;85;129m'
         else
             c_tag=$'\e[38;2;255;146;84m' c_ok=$'\e[38;2;61;220;151m'  c_warn=$'\e[38;2;255;194;71m'
-            c_err=$'\e[38;2;255;92;108m' c_mute=$'\e[38;2;179;181;192m'
+            c_err=$'\e[38;2;255;92;108m' c_info=$'\e[38;2;116;184;232m'
         fi
     else
         if [[ "$theme" == dayshift || "$theme" == light ]]; then
-            c_tag=$'\e[38;5;166m' c_ok=$'\e[38;5;29m'  c_warn=$'\e[38;5;136m' c_err=$'\e[38;5;124m' c_mute=$'\e[38;5;243m'
+            c_tag=$'\e[38;5;166m' c_ok=$'\e[38;5;29m'  c_warn=$'\e[38;5;136m' c_err=$'\e[38;5;124m' c_info=$'\e[38;5;25m'
         else
-            c_tag=$'\e[38;5;209m' c_ok=$'\e[38;5;79m'  c_warn=$'\e[38;5;215m' c_err=$'\e[38;5;204m' c_mute=$'\e[38;5;250m'
+            c_tag=$'\e[38;5;209m' c_ok=$'\e[38;5;79m'  c_warn=$'\e[38;5;215m' c_err=$'\e[38;5;204m' c_info=$'\e[38;5;110m'
         fi
     fi
     c_off=$'\e[0m'
 fi
 
-say()  { printf '%s%-6s%s %s\n' "$c_tag"  "$1" "$c_off" "$2" >&2; }
-ok()   { printf '%s%-6s%s %s\n' "$c_ok"   "$1" "$c_off" "$2" >&2; }
-warn() { printf '%s%-6s%s %s\n' "$c_warn" "warn"  "$c_off" "$1" >&2; }
-die()  { printf '%s%-6s%s %s\n' "$c_err"  "error" "$c_off" "$1" >&2; exit "${2:-1}"; }
-note() { printf '%s       %s%s\n' "$c_mute" "$1" "$c_off" >&2; }
+line() { printf '%s%-12s%s %s\n' "$1" "$2" "$c_off" "$3" >&2; }
+say()  { line "$c_info" "[i] $1" "$2"; }
+ok()   { line "$c_ok" "[ok] $1" "$2"; }
+warn() { line "$c_warn" "[!] Check" "$1"; }
+die()  { line "$c_err" "[x] Error" "$1"; exit "${2:-1}"; }
 
 # --- arguments -----------------------------------------------------------
 force=0
@@ -75,19 +77,20 @@ while [[ $# -gt 0 ]]; do
         -f|--force) force=1; shift ;;
         --dry-run) dry=1; shift ;;
         --no-usb) usb=0; shift ;;
-        --max-height) [[ $# -ge 2 ]] || die "--max-height needs a value"; max_h="$2"; shift 2 ;;
+        --max-height) [[ $# -ge 2 ]] || die "--max-height needs a value" 2; max_h="$2"; shift 2 ;;
         --max-height=*) max_h="${1#*=}"; shift ;;
         --) shift; while [[ $# -gt 0 ]]; do files+=("$1"); shift; done ;;
-        -?*) printf 'unknown option: %s (a file name starting with - goes after --)\n' "$1" >&2
-             usage >&2; exit 1 ;;
+        -?*) die "unknown option: $1 (put a file name starting with - after --)" 2 ;;
         *) files+=("$1"); shift ;;
     esac
 done
 # bash 3.2 calls an empty "${files[@]}" unbound under set -u
 set -- ${files[@]+"${files[@]}"}
-[[ $# -ge 1 && $# -le 2 ]] || { usage >&2; exit 1; }
-[[ "$max_h" =~ ^[0-9]+$ && "$max_h" -ge 144 ]] || die "--max-height must be a number >= 144"
-max_h=$(( max_h / 2 * 2 ))
+[[ $# -ge 1 && $# -le 2 ]] || { usage >&2; die "expected a video and an optional output path" 2; }
+if ! [[ "$max_h" =~ ^[0-9]{1,8}$ ]] || (( 10#$max_h < 144 || 10#$max_h > 4320 )); then
+    die "--max-height must be a whole number from 144 to 4320" 2
+fi
+max_h=$(( 10#$max_h / 2 * 2 ))
 max_w=$(( (max_h * 16 / 9 + 1) / 2 * 2 ))
 
 in="$1"
@@ -109,6 +112,7 @@ done
 # MOVIE.MKV on a disk that ignores case.
 [[ ! "$in" -ef "$out" ]] || die "output would overwrite the input: $out"
 [[ ! -d "$out" ]] || die "output is a folder, not a file: $out"
+[[ ! -L "$out" && ( ! -e "$out" || -f "$out" ) ]] || die "output must be a regular file: $out"
 if [[ -e "$out" && $force -eq 0 ]]; then
     die "output already exists: $out (use --force to overwrite)"
 fi
@@ -142,10 +146,13 @@ num() { [[ "$1" =~ ^[0-9]+$ ]] && printf '%s' "$1" || printf '%s' "$2"; }
 vwidth=$(num "$vwidth" 99999); vheight=$(num "$vheight" 99999)
 vlevel=$(num "$vlevel" 999);   achan=$(num "$achan" 99)
 
+if [[ $dry -eq 1 ]]; then mode='Dry run. No files will be written.'; else mode='Prepare MP4'; fi
+line "$c_tag" "[i] Carify" "$CARIFY_VERSION  $mode"
+say Input "$in"
 if [[ -n "$acodec" ]]; then
-    say probe "video $vcodec/$vpix/${vprof:-?} ${vwidth}x${vheight}  audio $acodec ${achan}ch"
+    say Source "video $vcodec/$vpix/${vprof:-?} ${vwidth}x${vheight}  audio $acodec ${achan}ch"
 else
-    say probe "video $vcodec/$vpix/${vprof:-?} ${vwidth}x${vheight}  audio none"
+    say Source "video $vcodec/$vpix/${vprof:-?} ${vwidth}x${vheight}  audio none"
 fi
 
 # --- decide --------------------------------------------------------------
@@ -155,44 +162,59 @@ vopts=(-c:v copy)
 if [[ "$vcodec" != h264 || "$vpix" != yuv420p || "$vlevel" -gt 41 \
       || "$vwidth" -gt "$max_w" || "$vheight" -gt "$max_h" ]] \
    || ! [[ "$vprof" =~ ^(Constrained\ Baseline|Baseline|Main|High)$ ]]; then
-    say video "re-encode to H.264 High 8-bit, fits ${max_w}x${max_h} (slow)"
+    say Video "Encode H.264 High, 8-bit, up to ${max_w}x${max_h}"
     # Limited range: a full-range (yuvj420p) source would otherwise come out
     # full range again and be re-encoded on every run.
     vopts=(-c:v libx264 -preset veryfast -crf 20 -profile:v high -level:v 4.1 -pix_fmt yuv420p -color_range tv
            -vf "scale=w='min($max_w,iw)':h='min($max_h,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv")
 else
-    ok video "copy"
+    ok Video "Copy H.264 without re-encoding"
 fi
 case "$vtrc" in
-    smpte2084|arib-std-b67) warn "HDR source ($vtrc); colours will look washed out, carify does not tone-map" ;;
+    smpte2084|arib-std-b67) warn "HDR source ($vtrc). Colors may look washed out without tone mapping." ;;
 esac
 
 # Audio is copied only if it's AAC with at most two channels.
 if [[ -z "$acodec" ]]; then
-    warn "no audio stream; the output will be silent"
+    warn "no audio stream. The MP4 will be silent."
     aopts=(-an)
 elif [[ "$acodec" != aac || "$achan" -gt 2 ]]; then
-    say audio "re-encode to AAC stereo 160k"
+    say Audio "Encode AAC stereo at 160 kb/s"
     aopts=(-map 0:a:0 -c:a aac -ac 2 -b:a 160k)
 else
-    ok audio "copy"
+    ok Audio "Copy AAC without re-encoding"
     aopts=(-map 0:a:0 -c:a copy)
 fi
 
 # --- encode --------------------------------------------------------------
-# Write to a hidden temp file and rename, so an interrupted run never leaves
-# a half-written movie-car.mp4 behind. The temp file's name has this run's
-# process ID, so two runs writing the same output never share one.
+# Reserve a unique sibling before encoding so a collision cannot truncate
+# an older conversion. Planning computes a name without touching the disk.
+say Output "$out"
+if [[ $usb -eq 0 ]]; then
+    say USB "Skip the copy"
+elif [[ -n "${CARIFY_USB_DIR:-}" ]]; then
+    say USB "Replace a matching file in $CARIFY_USB_DIR"
+else
+    say USB "Replace a matching file on MOVIES if connected"
+fi
 out_dir=$(dirname -- "$out")
-tmp="$out_dir/.$(basename -- "$out").$$.part"
-cmd=(ffmpeg -hide_banner -nostdin -loglevel warning -stats -y -i "file:$in"
+tmp="$out_dir/.$(basename -- "$out").$$$RANDOM$RANDOM.part"
+stats=-nostats
+if [[ -t 2 ]]; then stats=-stats; fi
+cmd=(ffmpeg -hide_banner -nostdin -loglevel warning "$stats" -y -i "file:$in"
      -map 0:V:0 "${vopts[@]}" "${aopts[@]}" -sn -dn -map_metadata 0
      -movflags +faststart -f mp4 "file:$tmp")
 if [[ $dry -eq 1 ]]; then
     printf '%s\n' "${cmd[@]}"
     exit 0
 fi
-trap 'rm -f -- "$tmp"' EXIT
+( set -C; : > "$tmp" ) || die "could not reserve a temporary file in $out_dir"
+usb_tmp=
+cleanup() {
+    [[ -z "$tmp" ]] || rm -f -- "$tmp"
+    [[ -z "$usb_tmp" ]] || rm -f -- "$usb_tmp"
+}
+trap cleanup EXIT
 trap 'exit 130' INT TERM
 trap 'exit 129' HUP
 
@@ -203,11 +225,17 @@ fi
 if [[ -e "$out" && $force -eq 0 ]]; then
     die "output already exists: $out (another carify wrote it while this one converted)"
 fi
-mv -f -- "$tmp" "$out" || die "could not replace $out"
+[[ ! -d "$out" && ! -L "$out" && ! "$in" -ef "$out" ]] || die "output path changed: $out"
+if [[ $force -eq 1 ]]; then
+    mv -f -- "$tmp" "$out" || die "could not replace $out"
+else
+    mv -n -- "$tmp" "$out" && [[ ! -e "$tmp" ]] || die "could not save $out without overwriting another file"
+fi
+tmp=
 
 size=$(wc -c < "$out" | tr -d ' ')
 if [[ "$size" -ge 1048576 ]]; then human="$(( size / 1048576 )) MB"; else human="$(( size / 1024 )) KB"; fi
-ok wrote "$out ($human)"
+ok Saved "$out ($human)"
 
 # --- usb -----------------------------------------------------------------
 # A stick with volume label MOVIES: udisks (Linux), older Linux, macOS.
@@ -223,22 +251,28 @@ if [[ $usb -eq 1 ]]; then
     for dest in "${dests[@]}"; do
         [[ -d "$dest" ]] || continue
         target="$dest/$(basename -- "$out")"
-        if [[ "$out" -ef "$target" ]]; then
-            # Written straight onto the stick: copying it onto itself would fail
-            # and the clean-up after a failed copy would delete it.
-            say usb "already on the stick: $dest"
+        if [[ "$in" -ef "$target" ]]; then
+            die "USB copy would overwrite the input: $target. The local MP4 is saved."
+        elif [[ "$out" -ef "$target" ]]; then
+            say USB "Already saved in $dest"
         else
-            say usb "copying to $dest"
-            if ! cp -- "$out" "$target"; then
-                rm -f -- "$target"
-                if [[ "$size" -gt 4294967295 ]]; then
-                    die "copy failed; FAT32 sticks cap files at 4 GB. Reformat the stick as exFAT or use a lower --max-height"
-                fi
-                die "copy to $dest failed"
+            if [[ -L "$target" || ( -e "$target" && ! -f "$target" ) ]]; then
+                die "copy to $dest failed: $target is not a regular file. The local MP4 is saved."
             fi
+            say USB "Copying to $target"
+            usb_tmp=$(mktemp "$dest/.carify-XXXXXXXX") || die "cannot write to $dest. The local MP4 is saved."
+            if ! cp -- "$out" "$usb_tmp" || [[ $(wc -c < "$usb_tmp") -ne $size ]]; then
+                if [[ "$size" -gt 4294967295 ]]; then
+                    die "copy failed. FAT32 files must be under 4 GB. The local MP4 is saved."
+                fi
+                die "copy to $dest failed: incomplete transfer. The local MP4 is saved."
+            fi
+            [[ ! "$in" -ef "$target" && ! -d "$target" && ! -L "$target" ]] || die "USB target changed: $target"
+            mv -f -- "$usb_tmp" "$target" || die "could not replace $target. The local MP4 is saved."
+            usb_tmp=
         fi
-        sync
-        ok usb "done; safe to remove the stick"
-        break
+        ok USB "Saved. Eject the drive before unplugging it."
+        exit 0
     done
+    if [[ -z "${CARIFY_USB_DIR:-}" ]]; then say USB "No MOVIES drive found. Kept the local MP4."; fi
 fi

@@ -1,14 +1,14 @@
 <#
 .SYNOPSIS
-    Convert a video so it plays from USB on a Uconnect head unit.
+    Prepare an MP4 for Uconnect USB playback.
 .DESCRIPTION
     Writes an MP4 with 8-bit H.264 video (Baseline/Main/High, level 4.1 or lower,
     fits 1280x720) and AAC stereo audio, moov atom first. Streams that already
     comply are copied, not re-encoded. If a drive labelled MOVIES is present the
-    result is copied onto it.
+    result replaces a matching file there after the transfer completes.
 
     Environment: CARIFY_USB_DIR copies to that folder instead of looking for a
-    MOVIES drive. CARIFY_THEME=dayshift for light terminals. NO_COLOR for plain output.
+    MOVIES drive. CARIFY_THEME=light for light terminals. NO_COLOR for plain output.
 
     https://github.com/Real-Fruit-Snacks/carify - MIT
 .PARAMETER In
@@ -24,6 +24,8 @@
     Don't copy the result to a drive labelled MOVIES.
 .PARAMETER MaxHeight
     Largest frame height to allow. Default 720. The width limit is MaxHeight x 16/9.
+.PARAMETER Help
+    Print usage and examples.
 .PARAMETER Version
     Print the version and exit.
 .EXAMPLE
@@ -37,44 +39,62 @@
 #>
 [CmdletBinding(DefaultParameterSetName = 'Convert')]
 param(
-    [Parameter(ParameterSetName = 'Convert', Mandatory = $true, Position = 0)][string]$In,
+    [Parameter(ParameterSetName = 'Convert', Position = 0)][string]$In,
     [Parameter(ParameterSetName = 'Convert', Position = 1)][string]$Out,
     [Parameter(ParameterSetName = 'Convert')][switch]$Force,
     [Parameter(ParameterSetName = 'Convert')][switch]$DryRun,
     [Parameter(ParameterSetName = 'Convert')][switch]$NoUsb,
-    [Parameter(ParameterSetName = 'Convert')][ValidateRange(144, 4320)][int]$MaxHeight = 720,
+    [Parameter(ParameterSetName = 'Convert')][string]$MaxHeight = '720',
+    [Parameter(ParameterSetName = 'Help', Mandatory = $true)][switch]$Help,
     [Parameter(ParameterSetName = 'Version', Mandatory = $true)][switch]$Version
 )
 
-$CarifyVersion = '1.3.0'
+$CarifyVersion = '1.4.0'
 if ($Version) { Write-Output "carify $CarifyVersion"; exit 0 }
 
 # --- output ----------------------------------------------------------------
-# Cyclorama Dawn v2.1.0 palette (RFS). Status goes to stderr. ANSI colour only
-# where the console understands it (PowerShell 7, Windows Terminal, VS Code).
+# Use the RFS status colors only on interactive terminals.
 $esc = [char]27
-$useColor = -not $env:NO_COLOR -and -not [Console]::IsErrorRedirected -and
+$useColor = -not $env:NO_COLOR -and -not [Console]::IsErrorRedirected -and $env:TERM -ne 'dumb' -and
     ($PSVersionTable.PSVersion.Major -ge 7 -or $env:WT_SESSION -or $env:TERM_PROGRAM)
 $palette = @{
-    nightshift = @{ tag = '255;146;84'; ok = '61;220;151'; warn = '255;194;71'; err = '255;92;108' }
-    dayshift   = @{ tag = '173;61;10';  ok = '18;114;71';  warn = '136;88;0';   err = '185;28;46' }
+    nightshift = @{ tag = '255;146;84'; info = '116;184;232'; ok = '61;220;151'; warn = '255;194;71'; err = '255;92;108' }
+    dayshift   = @{ tag = '173;61;10';  info = '24;85;129';   ok = '18;114;71';  warn = '136;88;0';   err = '185;28;46' }
 }
 $theme = if ($env:CARIFY_THEME -in @('dayshift', 'light')) { $palette.dayshift } else { $palette.nightshift }
-
-function Write-Status([string]$Label, [string]$Text, [string]$Kind = 'tag') {
-    $pad = $Label.PadRight(6)
+$prefix = @{ tag = '[i]'; info = '[i]'; ok = '[ok]'; warn = '[!]'; err = '[x]' }
+function Write-Status([string]$Label, [string]$Text, [string]$Kind = 'info') {
+    $pad = "$($prefix[$Kind]) $Label".PadRight(12)
     if ($useColor) { [Console]::Error.WriteLine("$esc[38;2;$($theme[$Kind])m$pad$esc[0m $Text") }
     else { [Console]::Error.WriteLine("$pad $Text") }
 }
-function Exit-Carify([string]$Text, [int]$Code = 1) { Write-Status 'error' $Text 'err'; exit $Code }
-# The reason a .NET call failed, without PowerShell's "Exception calling ..." wrapper
-function Get-Reason($Err) {
-    if ($Err.Exception.InnerException) { $Err.Exception.InnerException.Message } else { $Err.Exception.Message }
-}
+function Exit-Carify([string]$Text, [int]$Code = 1) { Write-Status 'Error' $Text 'err'; exit $Code }
+function Get-Reason($Err) { $Err.Exception.GetBaseException().Message }
 
 # --- arguments -------------------------------------------------------------
-$MaxHeight = [int][math]::Floor($MaxHeight / 2) * 2
-$MaxWidth = [int][math]::Floor(([math]::Floor($MaxHeight * 16 / 9) + 1) / 2) * 2
+if ($Help) {
+    @"
+Carify  $CarifyVersion
+Prepare an MP4 for Uconnect USB playback.
+
+Usage   carify.ps1 <video> [output.mp4] [-DryRun] [-NoUsb] [-MaxHeight px] [-Force]
+Plan    carify.ps1 "road trip.mkv" -DryRun
+Save    carify.ps1 "road trip.mkv" -NoUsb
+
+Carify saves <video-name>-car.mp4 next to the source. If a drive named
+MOVIES is present, it also replaces the same-named file on that drive.
+Use -Force to replace local output, -MaxHeight 720 for the default limit,
+-Version for the version, or Get-Help .\carify.ps1 -Full for more options.
+"@
+    exit 0
+}
+if (-not $In) { Exit-Carify 'expected a video. Run carify.ps1 -Help for examples.' 2 }
+if ($MaxHeight -notmatch '^[0-9]{1,8}$' -or [int]$MaxHeight -lt 144 -or [int]$MaxHeight -gt 4320) {
+    Exit-Carify '-MaxHeight must be a whole number from 144 to 4320' 2
+}
+# MaxHeight is bound to a string so invalid input receives a usage diagnostic.
+$heightLimit = [int][math]::Floor([int]$MaxHeight / 2) * 2
+$MaxWidth = [int][math]::Floor(([math]::Floor($heightLimit * 16 / 9) + 1) / 2) * 2
 
 foreach ($tool in 'ffmpeg', 'ffprobe') {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
@@ -104,21 +124,67 @@ if (-not [IO.Directory]::Exists($outDir)) { Exit-Carify "output folder does not 
 
 $isWin = $env:OS -eq 'Windows_NT'
 $cmp = if ($isWin) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
-# Whether two paths name one file, as bash's -ef says: a link, an 8.3 short name, or another case
-# of the name on a disk that ignores it (macOS too). .NET has no file IDs to compare, so two files
-# with the same time stamp are one if moving the second's time stamp moves the first's. It is put
-# back straight after.
+# Read the actual file IDs without changing the timestamps on either file.
+# Resolve hard links, short names and case-insensitive aliases.
 function Test-SameFile([string]$A, [string]$B) {
     if ([string]::Equals($A, $B, $cmp)) { return $true }
     if (-not [IO.File]::Exists($A) -or -not [IO.File]::Exists($B)) { return $false }
-    $t = [IO.File]::GetLastWriteTimeUtc($B)
-    if ([IO.File]::GetLastWriteTimeUtc($A) -ne $t) { return $false }
     try {
-        [IO.File]::SetLastWriteTimeUtc($B, $t.AddSeconds(-2))
-        [IO.File]::GetLastWriteTimeUtc($A) -ne $t
+        if (-not $isWin) {
+            & /bin/test $A -ef $B
+            if ($LASTEXITCODE -gt 1) { throw 'file comparison failed' }
+            return $LASTEXITCODE -eq 0
+        }
+        if (-not ('Carify.FileIdentity' -as [type])) {
+            Add-Type -ErrorAction Stop -TypeDefinition @"
+using System;
+using System.IO;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+
+namespace Carify {
+    public static class FileIdentity {
+        [StructLayout(LayoutKind.Sequential)]
+        private struct FileInfo {
+            public uint Attributes;
+            public System.Runtime.InteropServices.ComTypes.FILETIME Created, Accessed, Written;
+            public uint Volume, SizeHigh, SizeLow, Links, IdHigh, IdLow;
+        }
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GetFileInformationByHandle(SafeFileHandle handle, out FileInfo info);
+        private static FileInfo Read(string path) {
+            using (FileStream file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) {
+                FileInfo info;
+                if (!GetFileInformationByHandle(file.SafeFileHandle, out info))
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+                return info;
+            }
+        }
+        public static bool Same(string a, string b) {
+            FileInfo first = Read(a), second = Read(b);
+            return first.Volume == second.Volume && first.IdHigh == second.IdHigh && first.IdLow == second.IdLow;
+        }
     }
-    catch { [string]::Equals($A, $B, [StringComparison]::OrdinalIgnoreCase) }
-    finally { try { [IO.File]::SetLastWriteTimeUtc($B, $t) } catch { $null = $_ } }
+}
+"@
+        }
+        return [Carify.FileIdentity]::Same($A, $B)
+    }
+    catch { Exit-Carify "cannot compare $A and $B. $(Get-Reason $_)" }
+}
+
+function Save-StagedFile([string]$Stage, [string]$Path, [bool]$Replace) {
+    if (Test-SameFile $In $Path) { throw "output would overwrite the input: $Path" }
+    if ([IO.Directory]::Exists($Path)) { throw "a folder already exists at $Path" }
+    if ($Replace -and [IO.File]::Exists($Path)) {
+        if ([IO.File]::GetAttributes($Path) -band [IO.FileAttributes]::ReparsePoint) {
+            throw "output is a link: $Path"
+        }
+        # Replace inside the destination directory. Never delete the old file first.
+        [IO.File]::Replace($Stage, $Path, [NullString]::Value)
+    }
+    else { [IO.File]::Move($Stage, $Path) }
 }
 if (Test-SameFile $In $Out) { Exit-Carify "output would overwrite the input: $Out" }
 if ([IO.Directory]::Exists($Out)) { Exit-Carify "output is a folder, not a file: $Out" }
@@ -157,62 +223,64 @@ $achan = ConvertTo-Number $a['channels'] 99
 
 if (-not $vcodec) { Exit-Carify "no video stream found in $In" }
 $aDesc = if ($acodec) { "$acodec ${achan}ch" } else { 'none' }
-Write-Status 'probe' "video $vcodec/$vpix/$vprof ${vwidth}x${vheight}  audio $aDesc"
+$mode = if ($DryRun) { 'Dry run. No files will be written.' } else { 'Prepare MP4' }
+Write-Status 'Carify' "$CarifyVersion  $mode" 'tag'
+Write-Status 'Input' $In
+Write-Status 'Source' "video $vcodec/$vpix/$vprof ${vwidth}x${vheight}  audio $aDesc"
 
 # --- decide ----------------------------------------------------------------
 # Video is copied only if it's 8-bit 4:2:0 H.264 in a profile and level the
 # head unit decodes, and the frame already fits the size box.
 $goodProfiles = 'Constrained Baseline', 'Baseline', 'Main', 'High'
 if ($vcodec -ne 'h264' -or $vpix -ne 'yuv420p' -or $vprof -notin $goodProfiles -or
-    $vlevel -gt 41 -or $vwidth -gt $MaxWidth -or $vheight -gt $MaxHeight) {
-    Write-Status 'video' "re-encode to H.264 High 8-bit, fits ${MaxWidth}x${MaxHeight} (slow)"
+    $vlevel -gt 41 -or $vwidth -gt $MaxWidth -or $vheight -gt $heightLimit) {
+    Write-Status 'Video' "Encode H.264 High, 8-bit, up to ${MaxWidth}x${heightLimit}"
     # Limited range: a full-range (yuvj420p) source would otherwise come out full range again
     # and be re-encoded on every run.
     $vopts = @('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-profile:v', 'high',
         '-level:v', '4.1', '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-vf',
-        "scale=w='min($MaxWidth,iw)':h='min($MaxHeight,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv")
+        "scale=w='min($MaxWidth,iw)':h='min($heightLimit,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv")
 }
 else {
-    Write-Status 'video' 'copy' 'ok'
+    Write-Status 'Video' 'Copy H.264 without re-encoding' 'ok'
     $vopts = @('-c:v', 'copy')
 }
 if ($v['color_transfer'] -in 'smpte2084', 'arib-std-b67') {
-    Write-Status 'warn' "HDR source ($($v['color_transfer'])); colours will look washed out, carify does not tone-map" 'warn'
+    Write-Status 'Check' "HDR source ($($v['color_transfer'])). Colors may look washed out without tone mapping." 'warn'
 }
 
 # Audio is copied only if it's AAC with at most two channels.
 if (-not $acodec) {
-    Write-Status 'warn' 'no audio stream; the output will be silent' 'warn'
+    Write-Status 'Check' 'no audio stream. The MP4 will be silent.' 'warn'
     $aopts = @('-an')
 }
 elseif ($acodec -ne 'aac' -or $achan -gt 2) {
-    Write-Status 'audio' 're-encode to AAC stereo 160k'
+    Write-Status 'Audio' 'Encode AAC stereo at 160 kb/s'
     $aopts = @('-map', '0:a:0', '-c:a', 'aac', '-ac', '2', '-b:a', '160k')
 }
 else {
-    Write-Status 'audio' 'copy' 'ok'
+    Write-Status 'Audio' 'Copy AAC without re-encoding' 'ok'
     $aopts = @('-map', '0:a:0', '-c:a', 'copy')
 }
 
 # --- encode ----------------------------------------------------------------
-# Write to a hidden temp file and rename, so an interrupted run never leaves
-# a half-written movie-car.mp4 behind. finally runs on Ctrl+C too. The temp file's
-# name has this run's process ID, so two runs writing the same output never share one.
-$tmp = [IO.Path]::Combine($outDir, '.' + [IO.Path]::GetFileName($Out) + ".$PID.part")
-$ffArgs = @('-hide_banner', '-nostdin', '-loglevel', 'warning', '-stats', '-y', '-i', "file:$In",
+Write-Status 'Output' $Out
+if ($NoUsb) { Write-Status 'USB' 'Skip the copy' }
+elseif ($env:CARIFY_USB_DIR) { Write-Status 'USB' "Replace a matching file in $env:CARIFY_USB_DIR" }
+else { Write-Status 'USB' 'Replace a matching file on MOVIES if connected' }
+$nonce = [DateTime]::UtcNow.Ticks
+$tmp = [IO.Path]::Combine($outDir, '.' + [IO.Path]::GetFileName($Out) + ".$PID$nonce.part")
+$stats = if ([Console]::IsErrorRedirected) { '-nostats' } else { '-stats' }
+$ffArgs = @('-hide_banner', '-nostdin', '-loglevel', 'warning', $stats, '-y', '-i', "file:$In",
     '-map', '0:V:0') + $vopts + $aopts + @('-sn', '-dn', '-map_metadata', '0',
     '-movflags', '+faststart', '-f', 'mp4', "file:$tmp")
 if ($DryRun) { Write-Output (@('ffmpeg') + $ffArgs); exit 0 }
+try { [IO.File]::Open($tmp, [IO.FileMode]::CreateNew).Dispose() }
+catch { Exit-Carify "could not reserve a temporary file in ${outDir}: $(Get-Reason $_)" }
 try {
     & ffmpeg @ffArgs
-    if ($LASTEXITCODE -ne 0) { Exit-Carify "ffmpeg failed (exit $LASTEXITCODE)" $LASTEXITCODE }
-    # A .NET error here doesn't stop the script by itself: without the catch, a read-only output or
-    # one a player holds open would be reported as written and the old file copied to the stick.
-    # Without -Force, Move refuses an output another run wrote while this one converted.
-    try {
-        if ($Force -and [IO.File]::Exists($Out)) { [IO.File]::Delete($Out) }
-        [IO.File]::Move($tmp, $Out)
-    }
+    if ($LASTEXITCODE -ne 0) { Exit-Carify "ffmpeg failed (exit $LASTEXITCODE)" }
+    try { Save-StagedFile $tmp $Out $Force.IsPresent }
     catch {
         if (-not $Force -and [IO.File]::Exists($Out)) {
             Exit-Carify "output already exists: $Out (another carify wrote it while this one converted)"
@@ -226,7 +294,7 @@ finally {
 
 $size = (New-Object IO.FileInfo $Out).Length
 $human = if ($size -ge 1MB) { '{0} MB' -f [math]::Floor($size / 1MB) } else { '{0} KB' -f [math]::Floor($size / 1KB) }
-Write-Status 'wrote' "$Out ($human)" 'ok'
+Write-Status 'Saved' "$Out ($human)" 'ok'
 
 # --- usb -------------------------------------------------------------------
 if ($NoUsb) { exit 0 }
@@ -235,7 +303,7 @@ $dest = $null; $fs = $null
 if ($env:CARIFY_USB_DIR) {
     $usbDir = Get-FullPath $env:CARIFY_USB_DIR
     if ($usbDir -and [IO.Directory]::Exists($usbDir)) { $dest = $usbDir }
-    else { Write-Status 'warn' "CARIFY_USB_DIR is not a folder: $env:CARIFY_USB_DIR" 'warn' }
+    else { Write-Status 'Check' "CARIFY_USB_DIR is not a folder: $env:CARIFY_USB_DIR" 'warn' }
 }
 elseif ($isWin) {
     $disk = Get-CimInstance -ClassName Win32_LogicalDisk -Filter "VolumeName = 'MOVIES'" -ErrorAction SilentlyContinue |
@@ -248,24 +316,36 @@ else {
         if ([IO.Directory]::Exists($p)) { $dest = $p; break }
     }
 }
-if (-not $dest) { exit 0 }
+if (-not $dest) {
+    if (-not $env:CARIFY_USB_DIR) { Write-Status 'USB' 'No MOVIES drive found. Kept the local MP4.' }
+    exit 0
+}
 
 $target = [IO.Path]::Combine($dest, [IO.Path]::GetFileName($Out))
+if (Test-SameFile $In $target) { Exit-Carify "USB copy would overwrite the input: $target. The local MP4 is saved." }
 if (Test-SameFile $Out $target) {
-    # Written straight onto the stick: copying it onto itself would fail and the
-    # clean-up after a failed copy would delete it.
-    Write-Status 'usb' "already on the stick: $dest"
-    Write-Status 'usb' 'done; eject the stick before removing it' 'ok'
+    Write-Status 'USB' "Already saved in $dest"
+    Write-Status 'USB' 'Saved. Eject the drive before unplugging it.' 'ok'
     exit 0
 }
 if ($fs -eq 'FAT32' -and $size -gt 4294967295) {
-    Exit-Carify "$dest is FAT32, which caps files at 4 GB. Reformat the stick as exFAT or use a lower -MaxHeight"
+    Exit-Carify "$dest is FAT32, which caps files at 4 GB. The local MP4 is saved. Try a lower -MaxHeight."
 }
-Write-Status 'usb' "copying to $dest"
-try { [IO.File]::Copy($Out, $target, $true) }
-catch {
-    $why = Get-Reason $_
-    try { [IO.File]::Delete($target) } catch { $null = $_ }
-    Exit-Carify "copy to $dest failed: $why"
+$stage = [IO.Path]::Combine($dest, '.carify-' + [Guid]::NewGuid().ToString('N'))
+Write-Status 'USB' "Copying to $target"
+$owned = $false
+try {
+    [IO.File]::Open($stage, [IO.FileMode]::CreateNew).Dispose()
+    $owned = $true
+    [IO.File]::Copy($Out, $stage, $true)
+    if ([IO.FileInfo]::new($stage).Length -ne [IO.FileInfo]::new($Out).Length) {
+        throw 'incomplete transfer'
+    }
+    Save-StagedFile $stage $target $true
+    $owned = $false
 }
-Write-Status 'usb' 'done; eject the stick before removing it' 'ok'
+catch { Exit-Carify "copy to $dest failed: $(Get-Reason $_). The local MP4 is saved." }
+finally {
+    if ($owned) { try { [IO.File]::Delete($stage) } catch { Write-Status 'Check' "Could not remove $stage" 'warn' } }
+}
+Write-Status 'USB' 'Saved. Eject the drive before unplugging it.' 'ok'

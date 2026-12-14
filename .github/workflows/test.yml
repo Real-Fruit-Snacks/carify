@@ -110,10 +110,8 @@ jobs:
           tests/run.sh powershell
           tests/dry-run.sh powershell
 
-  art:
-    # The README cluster and the project page replay real carify runs from docs/art/runs.json.
-    # Record them again and fail if carify's output no longer matches (timings and sizes aside),
-    # then redraw everything make-art.py writes and fail if it differs from what's committed.
+  preview:
+    # Compare the website data with new conversions in isolated folders.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -125,21 +123,10 @@ jobs:
           sudo rm -f /var/lib/man-db/auto-update
           sudo apt-get update -q
           sudo apt-get install -yq --no-install-recommends ffmpeg
-      - name: A stick labelled MOVIES
-        run: sudo mkdir -p "/media/$USER/MOVIES" && sudo chown "$USER" "/media/$USER/MOVIES"
-      - name: Record the runs
-        run: python3 docs/art/record.py --out "$RUNNER_TEMP/runs.json"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: runs
-          path: ${{ runner.temp }}/runs.json
-      - name: docs/art/runs.json still matches
-        run: python3 docs/art/record.py --check docs/art/runs.json "$RUNNER_TEMP/runs.json"
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - name: Redraw the cluster
+      - name: Check the website examples, artwork and fonts
         run: |
-          python -m pip install --quiet -r docs/art/requirements.txt
-          python docs/art/make-art.py
-          git diff --exit-code -- docs/assets/cluster-dark.svg docs/assets/cluster-light.svg docs/runs.js docs/index.html docs/USAGE.md
+          python -m pip install --quiet -r tools/requirements.txt
+          python tools/preview.py --check

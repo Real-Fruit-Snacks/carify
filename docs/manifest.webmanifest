@@ -1,6 +1,12 @@
 {
-  "name": "carify",
-  "short_name": "carify",
+  "name": "Carify",
+  "short_name": "Carify",
+  "description": "Prepare MP4 videos for Uconnect USB playback",
+  "start_url": "./",
+  "scope": "./",
+  "display": "browser",
+  "background_color": "#050507",
+  "theme_color": "#050507",
   "icons": [
     {
       "src": "icon-192.png",
@@ -18,7 +24,5 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ],
-  "theme_color": "#050507",
-  "background_color": "#050507"
+  ]
 }

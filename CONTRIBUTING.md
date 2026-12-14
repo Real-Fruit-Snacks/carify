@@ -1,30 +1,52 @@
-# Contributing
+# Contributing to Carify
 
-Bug reports and pull requests are welcome.
+For playback reports, include the head unit, model year, USB file system and whether the same clip played before conversion. Remove private paths, identifying metadata and personal videos. Use [private reporting](SECURITY.md) for vulnerabilities.
 
-- `carify` and `carify.ps1` must behave the same. A change to one needs the matching change to the other.
-- `carify` has to run on macOS's `/bin/bash` 3.2: no associative arrays, no `mapfile`, no `${var,,}`.
-- `carify.ps1` has to run on Windows PowerShell 5.1 and stay ASCII.
-- Run the tests before opening a PR. They need ffmpeg with libx264 and libx265, Python 3 as `python3`, `python` or `py` (the faststart check reads the MP4 with it), and [ShellCheck](https://www.shellcheck.net/) for the lint. `tests/run.sh pwsh` needs PowerShell 7 (`pwsh`); without it most checks fail instead of the run saying `pwsh` is missing. `tests/run.sh powershell` tests Windows PowerShell 5.1. On Windows, run these from Git Bash.
+## Script changes
 
-```sh
+Keep the Bash and PowerShell options, stream decisions and failure behavior aligned. Support macOS Bash 3.2 and Windows PowerShell 5.1. Keep PowerShell source in ASCII and Bash scripts in LF. Preserve the dry-run output format.
+
+Use a test folder for USB behavior. Set `CARIFY_USB_DIR` to a disposable directory or pass `--no-usb` or `-NoUsb` when testing by hand.
+
+## Run the checks
+
+Install FFmpeg and ffprobe with libx264, libx265, AAC and AC-3 support, Python 3 and ShellCheck. Run the shell suites from Bash or Git Bash. Substitute `pwsh` for Bash to test PowerShell 7 and `powershell` on Windows to test 5.1.
+
+```bash
 shellcheck carify install.sh tests/run.sh tests/dry-run.sh
-tests/run.sh bash
-tests/run.sh pwsh
-tests/run.sh powershell   # Windows only: Windows PowerShell 5.1
-tests/dry-run.sh bash     # and pwsh, powershell: --dry-run / -DryRun
+bash tests/run.sh bash
+bash tests/dry-run.sh bash
+bash tests/run.sh pwsh
+bash tests/dry-run.sh pwsh
 ```
 
-- A new behaviour gets a check in `tests/run.sh` (`tests/dry-run.sh` for the dry run).
-- Versions CI installs (PSScriptAnalyzer, Python, ShellCheck, the Windows ffmpeg) are pinned in `tools/versions.env`, and the art script's Python packages in `docs/art/requirements.txt`. Change them there; CI and the dev kit both read those files.
-- If a file played or failed on your car, say which model year and head unit. That is the data this project is short of.
-
-## Developing offline
-
-Each release has `carify-<version>-dev-windows-x64.zip`, for working on carify on a Windows x64 machine with no network. It unzips to one folder, `carify-<version>-dev`: the repo at that release, plus `offline\` with PSScriptAnalyzer, the Python wheels `docs/art/make-art.py` needs, their licences, and a setup script. It doesn't carry the toolchains (Windows PowerShell 5.1, PowerShell 7, Git for Windows for Git Bash, Python, ffmpeg and ShellCheck); `offline\README.md` lists each with the version CI uses and a link to its offline installer. Install those, then in the kit folder:
+With PSScriptAnalyzer installed, run the PowerShell checks.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File offline\setup.ps1
+'carify.ps1', 'install.ps1' | ForEach-Object {
+    Invoke-ScriptAnalyzer -Path $_ -Severity Warning,Error -ExcludeRule PSAvoidUsingWriteHost
+}
 ```
 
-It needs no network. It checks each toolchain and says what's missing, makes `.venv` from the bundled wheels, loads PSScriptAnalyzer from the kit at the pinned version, and prints the commands for the tests, the lint and the art check. `tools/build-dev-kit.ps1` builds the kit (`pwsh tools/build-dev-kit.ps1` writes it to `dist\`), and the `offline` workflow runs all of it from the unzipped kit with the network cut off, before every release.
+The [Windows developer kit](https://github.com/Real-Fruit-Snacks/carify/releases/latest) includes the source, PSScriptAnalyzer, Python wheels and license notices. Install the tools listed in `offline\README.md` first. Verify the kit’s SHA-256 before unpacking. Review `offline\setup.ps1` before running it, since it unblocks files inside the kit. It checks prerequisites, builds the local environment and prints commands for the tests. See `tools/versions.env` for the pinned versions.
+
+## Website and artwork
+
+Use Python 3.13 in a virtual environment. From the repository root, run the following commands.
+
+```bash
+python -m pip install -r tools/requirements.txt
+python tools/preview.py --check
+python -m http.server 8000 --bind 127.0.0.1 --directory docs
+```
+
+Visit the loopback address printed by the server. Check both themes, keyboard navigation, reduced motion and a phone-sized window. Verify the generated commands against the scripts, especially for spaces and apostrophes in a file name.
+
+- `python tools/preview.py` validates the stored examples, fonts and SVGs offline. The `--check` option compares the examples with new FFmpeg runs in a temporary folder. After an intentional behavior change, regenerate `docs/runs.js` with `--record`.
+- For a cover or icon change, place [rfs-brand](https://github.com/Real-Fruit-Snacks/rfs-brand) alongside this repository or set `RFS_BRAND_DIR` to its checkout. Use the renderer dependencies listed in that project.
+- Run `python tools/cover.py` after editing `docs/assets/cover.toml` or `docs/assets/road.svg`. Compare both covers at 400 px and check the social image.
+- Run `python ../rfs-brand/tools/make-app-icon.py --svg docs/icon.svg --out docs --favicon-pngs` after changing the master icon. Adjust the path if your checkout is elsewhere.
+
+## Release checks
+
+Match the version in both scripts, the changelog, the download URLs and the website. The release workflow prepares a candidate after the offline checks pass. Verify the exact commit, compare all six SHA-256 digests and test the extracted ZIP before tagging and publishing from the owner account. Publishing is separate from packaging.

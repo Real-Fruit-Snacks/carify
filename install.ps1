@@ -1,10 +1,11 @@
 # Installs carify.ps1 to $HOME\bin and puts that folder on your user PATH.
 #   irm https://raw.githubusercontent.com/Real-Fruit-Snacks/carify/main/install.ps1 | iex
 # Offline, in the folder unzipped from a release's carify-<version>-offline.zip:
-#   powershell -ExecutionPolicy Bypass -File .\install.ps1
+#   .\install.ps1
 #   (run as a file next to carify.ps1, it installs that copy instead of downloading)
 # $env:CARIFY_BIN = '<dir>'   install somewhere else
-# $env:CARIFY_REF = 'v1.2.0'  install a tagged version instead of main
+# $env:CARIFY_NO_PATH = '1'  keep the user PATH as it is
+# $env:CARIFY_REF = 'v1.4.0'  install a tagged version instead of main
 # $env:CARIFY_URL = '<url>'   download the script from a mirror
 & {
     $ErrorActionPreference = 'Stop'
@@ -29,57 +30,59 @@
         }
         'Undefined'
     }
-    # Lets local scripts run for this user if the saved policy doesn't, and says what it did.
-    function Enable-LocalScript {
+    # Report the policy of future shells without changing any scope.
+    function Show-ScriptPolicy {
         $policy = Get-SavedExecutionPolicy
-        if ($policy -eq 'AllSigned') { return 'note: execution policy is AllSigned; carify.ps1 is not signed and will not run' }
-        if ($policy -notin 'Restricted', 'Undefined') { return }
-        $why = $null
-        try { Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force }
-        catch { $why = $_.Exception.Message }
-        # Under -ExecutionPolicy Bypass, Set-ExecutionPolicy saves the policy and then reports that
-        # this process's Bypass overrides it, so what counts is what was saved. Group Policy wins.
-        $now = Get-SavedExecutionPolicy
-        $was = if ($policy -eq 'Undefined') { 'none was set' } else { "was $policy" }
-        if ($now -eq 'RemoteSigned') { "set execution policy to RemoteSigned for your user ($was) so local scripts can run" }
-        else { "note: execution policy is $now and could not be changed: $why" }
+        if ($policy -in 'AllSigned', 'Restricted', 'Undefined') {
+            Write-Host "[!] Execution policy $policy may block unsigned scripts. Check with your administrator."
+        }
     }
 
     New-Item -ItemType Directory -Force -Path $bin | Out-Null
     $dest = Join-Path $bin 'carify.ps1'
     if ($local -and [IO.File]::Exists($local)) {
         $from = $local
-        Write-Host "using the carify.ps1 next to install.ps1: $local"
+        Write-Host "[i] Installing the local script from $local"
         $body = [IO.File]::ReadAllText($local)
     }
     else {
         $from = $url
+        Write-Host "[i] Downloading Carify ($ref)"
         $body = (Invoke-WebRequest -UseBasicParsing -Uri $url).Content
         if ($body -is [byte[]]) { $body = [Text.Encoding]::UTF8.GetString($body) }
     }
-    if ($body -notmatch '\$CarifyVersion = ') { throw "$from did not look like carify.ps1" }
-    # Written from memory rather than downloaded or copied to disk, so there is no
-    # Mark of the Web and RemoteSigned lets it run.
-    [IO.File]::WriteAllText($dest, $body)
-    Write-Host "installed: $dest"
+    if ($body -notmatch '(?m)^\$CarifyVersion = ''[0-9]+\.[0-9]+\.[0-9]+''\r?$') {
+        throw "[x] Could not identify Carify in $from"
+    }
+    $stage = Join-Path $bin ('.carify-' + [Guid]::NewGuid().ToString('N'))
+    try {
+        [IO.File]::WriteAllText($stage, $body)
+        if ([IO.File]::Exists($dest)) {
+            [IO.File]::Replace($stage, $dest, [NullString]::Value)
+        }
+        else { [IO.File]::Move($stage, $dest) }
+    }
+    catch { throw "[x] Could not install $dest. $($_.Exception.GetBaseException().Message)" }
+    finally { if ([IO.File]::Exists($stage)) { [IO.File]::Delete($stage) } }
+    Write-Host "[ok] Installed $dest"
 
-    if ($isWin) {
+    if ($isWin -and $env:CARIFY_NO_PATH -ne '1') {
         $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
         $parts = @($userPath -split ';' | Where-Object { $_ })
         if ($parts -notcontains $bin) {
             [Environment]::SetEnvironmentVariable('Path', (($parts + $bin) -join ';'), 'User')
-            Write-Host "added $bin to your user PATH (new terminals pick it up)"
+            Write-Host "[ok] Added $bin to your user PATH for new terminals."
         }
         if (($env:Path -split ';') -notcontains $bin) { $env:Path = "$env:Path;$bin" }
+    }
+    if ($isWin) { Show-ScriptPolicy }
 
-        Enable-LocalScript | ForEach-Object { Write-Host $_ }
+    if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue) -or
+        -not (Get-Command ffprobe -ErrorAction SilentlyContinue)) {
+        Write-Host '[!] Install FFmpeg with ffprobe before converting a video.'
+        if ($isWin) { Write-Host '    winget install Gyan.FFmpeg' }
     }
-    elseif ((($env:PATH -split ':') -notcontains $bin)) {
-        Write-Host "note: $bin is not on PATH"
-    }
-
-    if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
-        Write-Host 'note: ffmpeg not found. Install it with:  winget install Gyan.FFmpeg   (then open a new terminal)'
-    }
-    Write-Host 'run: carify movie.mkv'
+    $example = if (($env:PATH -split [IO.Path]::PathSeparator) -contains $bin) { 'carify.ps1' }
+               else { "& '$($dest.Replace("'", "''"))'" }
+    Write-Host "[i] Preview a file with $example movie.mkv -DryRun"
 }
