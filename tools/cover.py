@@ -19,14 +19,17 @@ def main():
     spec.loader.exec_module(cover)
     cfg = tomllib.loads((ASSETS / "cover.toml").read_text(encoding="utf-8"))
 
+    cover.TRACK_DISPLAY = 0.055
     scene = (ASSETS / "road.svg").read_text(encoding="utf-8")
     foreground = scene.split("</title>", 1)[1].rsplit("</svg>", 1)[0]
     with tempfile.TemporaryDirectory() as directory:
         for mode, suffix in (("dark", ""), ("light", "-light")):
             landscape = BRAND / "docs" / "assets" / f"cover-art{suffix}.svg"
             panel = Path(directory) / f"landscape-{mode}.svg"
-            panel.write_text(landscape.read_text(encoding="utf-8").rstrip() + "\n" + foreground,
-                             encoding="utf-8", newline="\n")
+            # Leave air around the flock at the narrower 2:1 social crop.
+            sky = landscape.read_text(encoding="utf-8").rstrip()
+            sky = sky.replace('<g class="birds"', '<g class="birds" transform="translate(-52 -4)"', 1)
+            panel.write_text(sky + "\n" + foreground, encoding="utf-8", newline="\n")
             output = ASSETS / f"cover-{mode}.svg"
             svg = cover.compose(cfg, mode, directory)
             clean = "\n".join(line.rstrip() for line in svg.splitlines()) + "\n"
