@@ -108,6 +108,10 @@ try {
     }
     $pssaDir = Join-Path $modules "PSScriptAnalyzer\$pssa"
     if (-not (Test-Path -LiteralPath (Join-Path $pssaDir 'PSScriptAnalyzer.psd1'))) { throw "Save-Module did not write $pssaDir" }
+    # Save-Module adds a local install receipt with the builder's temporary
+    # paths. The offline setup imports the versioned manifest directly.
+    $receipt = Join-Path $pssaDir 'PSGetModuleInfo.xml'
+    if ([IO.File]::Exists($receipt)) { [IO.File]::Delete($receipt) }
     $saved = @(Get-ChildItem -LiteralPath $modules | ForEach-Object Name)
     if ($saved.Count -ne 1) { throw "expected only PSScriptAnalyzer in offline\powershell, got $($saved -join ', ')" }
 
