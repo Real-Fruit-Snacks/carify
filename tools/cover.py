@@ -1,13 +1,29 @@
-"""Build the README and social artwork with the adjacent RFS cover renderer."""
+"""Render the README covers, social artwork and phone still from RFS sources."""
 import importlib.util
 import os
 from pathlib import Path
 import tempfile
 import tomllib
+import xml.etree.ElementTree as ET
 
 REPO = Path(__file__).resolve().parents[1]
 BRAND = Path(os.environ.get("RFS_BRAND_DIR", REPO.parent / "rfs-brand"))
 ASSETS = REPO / "docs" / "assets"
+
+
+def phone_still(cover):
+    """Frame the sun and its reflection without cutting off the flock."""
+    source = BRAND / "docs" / "assets" / "afterglow-light.svg"
+    sky = ET.parse(source).getroot()
+    flock = sky.find(".//{*}g[@class='birds']")
+    if flock is None or len(flock.findall("{*}path")) != 5:
+        raise SystemExit("[x] Use the five-bird Afterglow artwork from rfs-brand v3.3.2.")
+    width = 800 * 406 / 720
+    sky.attrib.update(width="406", height="720", viewBox=f"{870 - width / 2} 0 {width} 800")
+    flock.set("transform", "translate(-176 -72)")
+    ET.register_namespace("", "http://www.w3.org/2000/svg")
+    cover.render_png(ET.tostring(sky, encoding="unicode"), str(ASSETS / "phone-still.png"))
+    print("[ok] Wrote phone-still.png")
 
 
 def main():
@@ -19,6 +35,7 @@ def main():
     spec.loader.exec_module(cover)
     cfg = tomllib.loads((ASSETS / "cover.toml").read_text(encoding="utf-8"))
 
+    phone_still(cover)
     cover.TRACK_DISPLAY = 0.055
     scene = (ASSETS / "road.svg").read_text(encoding="utf-8")
     foreground = scene.split("</title>", 1)[1].rsplit("</svg>", 1)[0]
@@ -34,7 +51,9 @@ def main():
             svg = cover.compose(cfg, mode, directory)
             clean = "\n".join(line.rstrip() for line in svg.splitlines()) + "\n"
             output.write_text(clean, encoding="utf-8", newline="\n")
-            print(f"[ok] Wrote {output.name}")
+            still = ASSETS / f"cover-{mode}-still.png"
+            cover.render_png(clean, str(still))
+            print(f"[ok] Wrote {output.name} and {still.name}")
         cover.render_png(cover.compose(cfg, "dark", directory, social=True), str(ASSETS / "social-dark.png"))
         print("[ok] Wrote social-dark.png")
 

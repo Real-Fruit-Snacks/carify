@@ -94,6 +94,16 @@ def verify():
                 f"Unexpected conversion for {row['name']}")
     for path in [DOCS / "icon.svg", *sorted((DOCS / "assets").glob("*.svg"))]:
         require(ET.parse(path).getroot().tag.endswith("svg"), f"Invalid SVG in {path.name}")
+    for mode in ("dark", "light"):
+        artwork = (DOCS / "assets" / f"cover-{mode}.svg").read_text(encoding="utf-8")
+        require("prefers-reduced-motion" in artwork, f"Missing motion preference in {mode} cover")
+        flock = ET.fromstring(artwork).find(".//{*}g[@class='birds']")
+        require(flock is not None and len(flock.findall("{*}path")) == 5, f"Check the {mode} flock")
+    for stem, size in [("cover-dark-still", (1200, 560)), ("cover-light-still", (1200, 560)),
+                       ("social-dark", (1280, 640)), ("phone-still", (406, 720))]:
+        image = (DOCS / "assets" / f"{stem}.png").read_bytes()
+        require(image.startswith(b"\x89PNG\r\n\x1a\n") and
+                tuple(int.from_bytes(image[i:i + 4], "big") for i in (16, 20)) == size, f"Invalid {stem} export")
     for family in ("big-shoulders-stencil", "albert-sans", "azeret-mono"):
         for subset in ("latin", "latin-ext"):
             path = DOCS / "fonts" / f"{family}-{subset}.woff2"
@@ -101,7 +111,7 @@ def verify():
                 require(font.getBestCmap() and "fvar" in font, f"Invalid variable font in {path.name}")
                 if subset == "latin":
                     require(set(map(ord, "CARIFY")).issubset(font.getBestCmap()), f"Missing letters in {path.name}")
-    print("[ok] Checked the conversion examples, vector artwork and six local fonts")
+    print("[ok] Checked the conversion examples, vector artwork, still exports and six local fonts")
 
 
 if __name__ == "__main__":

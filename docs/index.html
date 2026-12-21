@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#050507">
-  <title>carify — Prepare MP4 videos for Uconnect USB playback</title>
+  <title>Carify — Prepare MP4 videos for Uconnect USB playback</title>
   <meta name="description" content="Convert a video into an H.264 MP4 with AAC audio for a Uconnect USB drive. Review the plan first, then run Carify locally on Windows, macOS or Linux.">
   <link rel="canonical" href="https://real-fruit-snacks.github.io/carify/">
   <meta property="og:type" content="website">
@@ -36,9 +36,9 @@
     } catch {}
   </script>
   <link rel="stylesheet" href="rfs-fonts.css">
-  <link rel="stylesheet" href="rfs.css?v=3.1.2">
-  <link rel="stylesheet" href="rfs-components.css?v=3.1.2">
-  <link rel="stylesheet" href="styles.css?v=1.4.0">
+  <link rel="stylesheet" href="rfs.css?v=3.3.2">
+  <link rel="stylesheet" href="rfs-components.css?v=3.3.2">
+  <link rel="stylesheet" href="styles.css?v=3.3.2">
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -63,9 +63,9 @@
       "softwareVersion": "1.4.0"
     }
   </script>
-  <script defer src="rfs-motion.js?v=3.1.2"></script>
+  <script defer src="rfs-motion.js?v=3.3.2"></script>
   <script defer src="runs.js?v=1.4.0"></script>
-  <script defer src="script.js?v=1.4.0"></script>
+  <script defer src="script.js?v=3.3.2"></script>
 </head>
 <body class="rfs-shell">
   <a href="#top" class="skip">Skip to content</a>
@@ -79,15 +79,15 @@
         <a href="#how" class="wide">Compatibility</a>
         <a href="https://github.com/Real-Fruit-Snacks/carify" class="wide">GitHub <svg class="rfs-icon" aria-hidden="true" width="20" height="20"><use href="rfs-icons.svg#rfs-i-arrow-up-right"></use></svg></a>
       </nav>
-      <button id="theme" class="icon-button" type="button" aria-label="Use light theme" title="Use light theme"><svg class="rfs-icon only-dark" aria-hidden="true" width="20" height="20"><use href="rfs-icons.svg#rfs-i-sun"></use></svg><svg class="rfs-icon only-light" aria-hidden="true" width="20" height="20"><use href="rfs-icons.svg#rfs-i-moon"></use></svg></button>
+      <button id="theme" class="icon-button js" type="button" aria-label="Use light theme" title="Use light theme"><svg class="rfs-icon only-dark" aria-hidden="true" width="20" height="20"><use href="rfs-icons.svg#rfs-i-sun"></use></svg><svg class="rfs-icon only-light" aria-hidden="true" width="20" height="20"><use href="rfs-icons.svg#rfs-i-moon"></use></svg></button>
     </div>
   </header>
   <div class="rfs-scroll-region" id="page-scroll" tabindex="-1">
     <main id="top" tabindex="-1">
       <section class="hero" aria-labelledby="h1">
         <div class="sky" aria-hidden="true">
-          <img src="assets/afterglow-dark-static.png" class="only-dark" width="1600" height="800" fetchpriority="high" alt="">
-          <img src="assets/afterglow-light-static.png" class="only-light" width="1600" height="800" alt="">
+          <img src="assets/afterglow-dark-static.png?v=3.3.2" class="only-dark" width="1600" height="800" fetchpriority="high" alt="">
+          <img src="assets/afterglow-light-static.png?v=3.3.2" class="only-light" width="1600" height="800" alt="">
           <img src="assets/road.svg" class="road" width="976" height="448" alt="">
         </div>
         <div class="wrap hero-inner">
@@ -110,7 +110,7 @@
         <article><svg class="rfs-icon" aria-hidden="true" width="20" height="20"><use href="rfs-icons.svg#rfs-i-folder"></use></svg><h2>Local first</h2><p>Saves a new MP4 alongside the original, with an optional USB copy.</p></article>
       </section>
 
-      <section class="wrap section" id="runs" aria-labelledby="runs-h">
+      <section class="wrap section" id="runs" tabindex="-1" aria-labelledby="runs-h">
         <p class="eyebrow">Conversion examples</p>
         <h2 id="runs-h">See what changes</h2>
         <p class="explain">Choose a test clip to compare the source and the MP4 Carify made. These examples use the default settings. Your videos stay on your device.</p>
@@ -126,15 +126,20 @@
             <div class="clip-art" aria-hidden="true">
               <div id="sample-frame">
                 <div class="sample-still"></div>
-                <span id="pixels"></span>
               </div>
-              <span id="frame-label">Output frame · Illustration</span>
+              <span id="frame-label">Illustration <span id="pixels"></span></span>
             </div>
             <div class="report">
               <div class="decision"><h3 id="verdict">Convert both tracks</h3>
-                <button type="button" class="rfs-btn rfs-btn-outline rfs-btn-sm" id="replay"><svg class="rfs-icon" aria-hidden="true" width="20" height="20"><use href="rfs-icons.svg#rfs-i-play"></use></svg> <span>Replay</span></button>
+                <button type="button" class="rfs-btn rfs-btn-outline rfs-btn-sm" id="replay" aria-controls="tracks summary">
+                  <svg class="rfs-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">
+                    <use href="rfs-icons.svg#rfs-i-play"></use>
+                    <rect x="5" y="5" width="14" height="14" fill="currentColor" stroke="none" hidden></rect>
+                  </svg>
+                  <span>Replay</span>
+                </button>
               </div>
-              <table aria-label="Source and result">
+              <table id="tracks" aria-label="Source and result">
                 <thead><tr><th scope="col">Track</th><th scope="col">Source</th><th scope="col">Output MP4</th></tr></thead>
                 <tbody>
                   <tr data-step="0"><th scope="row">Video</th><td id="video-from"></td><td id="video-to"></td></tr>
@@ -146,16 +151,16 @@
             </div>
           </div>
           <div class="studio-foot">
-            <div><svg class="rfs-icon" aria-hidden="true" width="20" height="20"><use href="rfs-icons.svg#rfs-i-info"></use></svg><p id="summary" role="status"></p></div>
+            <div><svg class="rfs-icon" aria-hidden="true" width="20" height="20"><use href="rfs-icons.svg#rfs-i-info"></use></svg><p id="summary" role="status" aria-atomic="true"></p></div>
             <a class="rfs-btn rfs-btn-outline" href="#use" id="example">Use example <svg class="rfs-icon" aria-hidden="true" width="20" height="20"><use href="rfs-icons.svg#rfs-i-arrow-right"></use></svg></a>
           </div>
         </div>
       </section>
 
-      <section class="wrap section" id="use" aria-labelledby="use-h">
-        <p class="eyebrow">Command builder</p>
-        <h2 id="use-h">Try your own file</h2>
-        <p class="explain">Open a terminal in the <a href="#install">extracted Carify folder</a>. Enter your video’s name or full path below, then copy the command into your terminal. A dry run shows the plan without writing any files.</p>
+      <section class="wrap section" id="use" tabindex="-1" aria-labelledby="use-h">
+        <p class="eyebrow">PowerShell and Bash</p>
+        <h2 id="use-h">Build a command</h2>
+        <p class="explain">Enter a video name or path without quotes. Run the command in the <a href="#install">extracted Carify folder</a> to see the plan. This page never opens your video or saves its path.</p>
         <noscript><p>Find both sets of commands in the <a href="https://github.com/Real-Fruit-Snacks/carify/blob/main/docs/USAGE.md">usage guide</a>.</p></noscript>
         <div class="panel builder js">
           <div class="options">
@@ -166,7 +171,7 @@
             <label for="file" class="field">Video name or path
               <input class="rfs-input" id="file" maxlength="1024" autocomplete="off" spellcheck="false" value="road-trip.mkv" aria-describedby="file-tip">
             </label>
-            <p id="file-tip">Enter the path without surrounding quotes.</p>
+            <p id="file-tip">Use a full path for a video outside the Carify folder.</p>
             <label class="field size" for="limit">Maximum frame
               <select id="limit" class="rfs-select">
                 <option value="480">854 × 480</option>
@@ -185,12 +190,13 @@
                 <span id="language">PowerShell</span>
                 <button type="button" id="copy" class="rfs-btn rfs-btn-outline rfs-btn-sm"><svg class="rfs-icon" aria-hidden="true" width="20" height="20"><use href="rfs-icons.svg#rfs-i-copy"></use></svg> <span>Copy command</span></button>
               </div>
-              <pre class="rfs-code-block"><code id="command"></code></pre>
+              <pre class="rfs-code-block" tabindex="0" role="region" aria-label="Command preview"><code id="command"></code></pre>
+              <span class="visually-hidden" id="copy-state" role="status" aria-atomic="true"></span>
             </div>
-            <div id="effect" role="status">
+            <div id="effect" role="status" aria-atomic="true">
               <strong id="mode"></strong>
               <p id="explanation"></p>
-              <p id="usb-note" hidden>On a real run, Carify replaces a matching file on MOVIES or in the folder set by <code>CARIFY_USB_DIR</code>.</p>
+              <p id="usb-note"></p>
             </div>
           </div>
         </div>
@@ -203,7 +209,7 @@
           <ol class="steps">
             <li><h3>Install FFmpeg</h3><p>You’ll need <a href="https://ffmpeg.org/download.html">FFmpeg and ffprobe</a> on your PATH. Choose a build with the libx264 and AAC encoders.</p></li>
             <li><h3>Extract the offline ZIP</h3><p>Check the ZIP against <a href="https://github.com/Real-Fruit-Snacks/carify/releases/download/v1.4.0/SHA256SUMS.txt">SHA256SUMS.txt</a>. Extract it to a new folder. The archive includes the scripts, installers and a usage guide. FFmpeg is separate.</p></li>
-            <li><h3>Preview your first conversion</h3><p>Use the <a href="#use">command builder</a> in that folder. If the plan looks right, turn off Dry run and copy the new command. Wait for the copy to finish, then eject the USB drive.</p></li>
+            <li><h3>Preview your first conversion</h3><p>Open a terminal in that folder. Follow the <a href="#use">command builder</a> or the usage guide. Check the plan, then turn off Dry run. Select Copy to USB if needed, copy the new command and run it. Let the transfer finish before ejecting the drive.</p></li>
           </ol>
           <div class="downloads panel">
             <div>
@@ -247,6 +253,5 @@
       </div>
     </footer>
   </div>
-  <div role="status" class="rfs-toast-region" id="rfs-toast"></div>
 </body>
 </html>

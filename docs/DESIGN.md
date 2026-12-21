@@ -26,7 +26,7 @@ The height limit rounds down to an even number. Carify multiplies by 16/9, drops
 | 1080 × 1920 H.264, AAC stereo | 406 × 720 H.264, AAC stereo | Resize video |
 | 1280 × 720 H.264, AAC stereo | 1280 × 720 H.264, AAC stereo | Copy both tracks |
 
-The [interactive comparison](https://real-fruit-snacks.github.io/carify/#runs) uses these four synthetic clips. The landscape illustrates output proportions. Replay highlights each decision in turn. It does not measure encoding speed.
+The [interactive comparison](https://real-fruit-snacks.github.io/carify/#runs) uses these four synthetic clips. The landscape shows the output proportions in a fixed preview frame. Replay highlights each decision in turn. With reduced motion enabled, use Next step to advance at your own pace. The replay timing is independent of encoding speed.
 
 ## Protect each file
 

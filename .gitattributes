@@ -4,3 +4,15 @@ carify   text eol=lf
 *.sh     text eol=lf
 *.ps1    text eol=crlf
 *.md     text
+
+# Preserve the shared web files exactly across platforms and offline builds.
+docs/*.css          text eol=lf
+docs/*.js           text eol=lf
+docs/*.html         text eol=lf
+docs/*.svg          text eol=lf
+docs/*.webmanifest  text eol=lf
+docs/assets/*.svg   text eol=lf
+docs/assets/*.toml  text eol=lf
+*.png               binary
+*.ico               binary
+*.woff2             binary
