@@ -3,8 +3,10 @@
 Prepare MP4 videos for Uconnect USB playback
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/cover-dark.svg">
-  <img src="docs/assets/cover-light.svg" alt="Carify. A steel blue coupe follows a lakeside road at sunset." width="100%">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="docs/assets/cover-light-still.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/cover-dark-still.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/cover-light.svg">
+  <img src="docs/assets/cover-dark.svg" alt="Carify. A steel blue coupe follows a lakeside road at sunset." width="100%">
 </picture>
 
 [Compare four conversions](https://real-fruit-snacks.github.io/carify/#runs) · [Build a command](https://real-fruit-snacks.github.io/carify/#use) · [Downloads](https://github.com/Real-Fruit-Snacks/carify/releases/latest)
@@ -39,6 +41,8 @@ Remove `-DryRun` or `--dry-run` when you’re ready to save `movie-car.mp4` next
 To copy the result to a drive named `MOVIES`, also remove `-NoUsb` or `--no-usb`. An existing file with the same output name on the drive will be replaced.
 
 Test a short clip while parked. USB video support varies by head unit.
+
+## Documentation
 
 [Install and upgrade](docs/USAGE.md) · [Conversion rules](docs/DESIGN.md) · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/Real-Fruit-Snacks/carify/issues)
 

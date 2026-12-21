@@ -2,6 +2,12 @@
 
 Carify runs locally in PowerShell or Bash. The [command builder](https://real-fruit-snacks.github.io/carify/#use) formats an example for your shell. It doesn’t open your file or start a conversion.
 
+## Build a command
+
+Choose a [conversion example](https://real-fruit-snacks.github.io/carify/#runs) and select **Use example** to load its file name. The samples are illustrations of test runs. Substitute your own file before running the command.
+
+Select **Windows** or **macOS / Linux** and enter a file name or full path without surrounding quotes. The builder quotes it for the selected shell. Leave **Dry run** on for a preview. **Copy command** copies a single line. If the browser selects the text instead, use your usual copy shortcut.
+
 ## Prepare your computer
 
 1. Install [FFmpeg](https://ffmpeg.org/download.html) with `ffprobe`, the libx264 video encoder and the AAC audio encoder. Put both programs on your PATH. On Windows you can install `Gyan.FFmpeg` with WinGet. On macOS use `brew install ffmpeg`. On Debian or Ubuntu use `sudo apt install ffmpeg`.

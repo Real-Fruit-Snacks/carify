@@ -40,11 +40,16 @@ python tools/preview.py --check
 python -m http.server 8000 --bind 127.0.0.1 --directory docs
 ```
 
-Visit the loopback address printed by the server. Check both themes, keyboard navigation, reduced motion and a phone-sized window. Verify the generated commands against the scripts, especially for spaces and apostrophes in a file name.
+Visit the loopback address printed by the server. Check both themes on a phone and a desktop, then repeat at 200% text size.
 
-- `python tools/preview.py` validates the stored examples, fonts and SVGs offline. The `--check` option compares the examples with new FFmpeg runs in a temporary folder. After an intentional behavior change, regenerate `docs/runs.js` with `--record`.
-- For a cover or icon change, place [rfs-brand](https://github.com/Real-Fruit-Snacks/rfs-brand) alongside this repository or set `RFS_BRAND_DIR` to its checkout. Use the renderer dependencies listed in that project.
-- Run `python tools/cover.py` after editing `docs/assets/cover.toml` or `docs/assets/road.svg`. Compare both covers at 400 px and check the social image.
+- Step through all four examples with the arrow keys. Try Replay, Stop and the reduced-motion steps. The frame, controls and following section should stay in place.
+- Check both shells, all three sizes, dry runs and USB copies. Try empty and long paths, spaces and apostrophes. Compare the text copied or selected for manual copying with the preview.
+
+### Regenerate website assets
+
+- `python tools/preview.py` validates the stored examples, fonts, SVGs and PNG dimensions offline. The `--check` option compares the examples with new FFmpeg runs in a temporary folder. After an intentional behavior change, regenerate `docs/runs.js` with `--record`.
+- For a cover or icon change, place [rfs-brand](https://github.com/Real-Fruit-Snacks/rfs-brand) v3.3.2 alongside this repository or set `RFS_BRAND_DIR` to its checkout. Use the renderer dependencies listed in that project.
+- Run `python tools/cover.py` after editing `docs/assets/cover.toml` or `docs/assets/road.svg`. Compare the SVGs and reduced-motion PNGs at 400 px. Verify that the covers, the social image and the portrait preview all show five birds.
 - Run `python ../rfs-brand/tools/make-app-icon.py --svg docs/icon.svg --out docs --favicon-pngs` after changing the master icon. Adjust the path if your checkout is elsewhere.
 
 ## Release checks
