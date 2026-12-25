@@ -2,10 +2,16 @@ name: test
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
+
+# A newer push to a pull request stops the run it replaces. Runs on main always finish.
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
@@ -18,7 +24,9 @@ jobs:
         run: grep -E '^[A-Z0-9_]+=' tools/versions.env | tr -d '\r' >> "$GITHUB_ENV"
       - name: shellcheck
         run: |
-          curl -fsSL --retry 3 "https://github.com/koalaman/shellcheck/releases/download/v$SHELLCHECK_VERSION/shellcheck-v$SHELLCHECK_VERSION.linux.x86_64.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/shellcheck.tar.xz" "https://github.com/koalaman/shellcheck/releases/download/v$SHELLCHECK_VERSION/shellcheck-v$SHELLCHECK_VERSION.linux.x86_64.tar.xz"
+          echo "$SHELLCHECK_LINUX_SHA256  $RUNNER_TEMP/shellcheck.tar.xz" | sha256sum --strict -c -
+          tar -xJf "$RUNNER_TEMP/shellcheck.tar.xz" -C "$RUNNER_TEMP"
           sc="$RUNNER_TEMP/shellcheck-v$SHELLCHECK_VERSION/shellcheck"
           "$sc" --version
           "$sc" carify install.sh tests/run.sh tests/dry-run.sh

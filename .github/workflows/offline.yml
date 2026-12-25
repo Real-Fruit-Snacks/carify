@@ -122,6 +122,7 @@ jobs:
         run: |
           $zip = Join-Path $env:RUNNER_TEMP 'shellcheck.zip'
           Invoke-WebRequest -UseBasicParsing -OutFile $zip -Uri "https://github.com/koalaman/shellcheck/releases/download/v$env:SHELLCHECK_VERSION/shellcheck-v$env:SHELLCHECK_VERSION.zip"
+          if ((Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash -ne $env:SHELLCHECK_WINDOWS_SHA256) { throw 'the ShellCheck download does not match its SHA-256 in tools/versions.env' }
           $dir = Join-Path $env:RUNNER_TEMP 'shellcheck'
           Expand-Archive -LiteralPath $zip -DestinationPath $dir
           Add-Content -LiteralPath $env:GITHUB_PATH -Value $dir
