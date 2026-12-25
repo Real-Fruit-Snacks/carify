@@ -3,7 +3,7 @@
     Prepare an MP4 for Uconnect USB playback.
 .DESCRIPTION
     Writes an MP4 with 8-bit H.264 video (Baseline/Main/High, level 4.1 or lower,
-    fits 1280x720) and AAC stereo audio, moov atom first. Streams that already
+    fits 1280x720) and AAC stereo audio up to 48 kHz, moov atom first. Streams that already
     comply are copied, not re-encoded. If a drive labelled MOVIES is present the
     result replaces a matching file there after the transfer completes.
 
@@ -197,7 +197,7 @@ if ([IO.File]::Exists($Out) -and -not $Force) {
 # treating a name with colons as a protocol.
 function Get-StreamInfo([string]$Select) {
     $lines = & ffprobe -v error -select_streams $Select `
-        -show_entries 'stream=codec_name,pix_fmt,profile,level,width,height,color_transfer,channels' `
+        -show_entries 'stream=codec_name,pix_fmt,profile,level,width,height,color_transfer,avg_frame_rate,r_frame_rate,channels,sample_rate' `
         -of 'default=noprint_wrappers=1' "file:$In" 2>$null
     if ($LASTEXITCODE -ne 0) { Exit-Carify "ffprobe could not read $In" }
     $info = @{}
@@ -220,6 +220,12 @@ $vwidth = ConvertTo-Number $v['width'] 99999
 $vheight = ConvertTo-Number $v['height'] 99999
 $acodec = $a['codec_name']
 $achan = ConvertTo-Number $a['channels'] 99
+$arate = ConvertTo-Number $a['sample_rate'] 99999
+# Frames per second as a fraction. 0/1 when the file gives none, which limits nothing.
+[long]$fpsNum = 0; [long]$fpsDen = 1
+foreach ($rate in $v['avg_frame_rate'], $v['r_frame_rate']) {
+    if ($rate -match '^([1-9][0-9]*)/([1-9][0-9]*)$') { $fpsNum = $Matches[1]; $fpsDen = $Matches[2]; break }
+}
 
 if (-not $vcodec) { Exit-Carify "no video stream found in $In" }
 $aDesc = if ($acodec) { "$acodec ${achan}ch" } else { 'none' }
@@ -228,35 +234,88 @@ Write-Status 'Carify' "$CarifyVersion  $mode" 'tag'
 Write-Status 'Input' $In
 Write-Status 'Source' "video $vcodec/$vpix/$vprof ${vwidth}x${vheight}  audio $aDesc"
 
+# --- H.264 level -----------------------------------------------------------
+# Whole-number division. / gives a fraction in PowerShell, and [int] rounds it.
+function Get-Quotient([long]$Number, [long]$By) { [long](($Number - $Number % $By) / $By) }
+function Get-QuotientUp([long]$Number, [long]$By) { Get-Quotient ($Number + $By - 1) $By }
+# The frame FFmpeg's scale filter will make: inside the size box, same shape.
+$fitW = [math]::Min($vwidth, $MaxWidth); $fitH = [math]::Min($vheight, $heightLimit)
+$outW = $fitW; $outH = $fitH
+if ($vwidth -gt 0 -and $vheight -gt 0) {
+    $outW = [math]::Min($fitW, (Get-Quotient (2 * $fitH * [long]$vwidth + $vheight) (2 * $vheight)))
+    $outH = [math]::Min($fitH, (Get-Quotient (2 * $fitW * [long]$vheight + $vwidth) (2 * $vwidth)))
+}
+$blocks = (Get-QuotientUp $outW 16) * (Get-QuotientUp $outH 16)
+# H.264 table A-1: level, then its limits in 16x16 blocks per second, blocks per
+# frame and kb/s (High profile). A frame too large for 4.1, which takes a raised
+# -MaxHeight, gets the first level that holds it at its frame rate.
+foreach ($row in (41, 245760, 8192, 62500), (42, 522240, 8704, 62500), (50, 589824, 22080, 168750), (51, 983040, 36864, 300000),
+    (52, 2073600, 36864, 300000), (60, 4177920, 139264, 300000), (61, 8355840, 139264, 600000), (62, 16711680, 139264, 1000000)) {
+    $level, $blockRate, $frameBlocks, $maxKbps = $row
+    if ($blocks -gt $frameBlocks) { continue }
+    # Keep one frame in $cut to stay within the level.
+    $cut = Get-QuotientUp ($fpsNum * $blocks) ($blockRate * $fpsDen)
+    if ($level -eq 41 -or $cut -le 1) { break }
+}
+# No level goes past 172 frames per second.
+$cut = [math]::Max($cut, (Get-QuotientUp $fpsNum (172 * $fpsDen)))
+$newNum = $fpsNum; $newDen = $fpsDen
+if ($cut -gt 1) {
+    # Dropping every second or third frame keeps motion even. If that would leave
+    # fewer than film's 23.976, take the most whole frames the level allows.
+    $newDen = $fpsDen * $cut
+    if ($newNum * 1001 -lt 24000 * $newDen) { $newNum = Get-Quotient $blockRate $blocks; $newDen = 1 }
+}
+# At most two decimals, with a point in every locale.
+function Format-FrameRate([long]$Number, [long]$By) {
+    ((Get-Quotient (200 * $Number + $By) (2 * $By)) / 100).ToString('0.##', [Globalization.CultureInfo]::InvariantCulture)
+}
+$levelName = '{0}.{1}' -f (Get-Quotient $level 10), ($level % 10)
+
 # --- decide ----------------------------------------------------------------
 # Video is copied only if it's 8-bit 4:2:0 H.264 in a profile and level the
-# head unit decodes, and the frame already fits the size box.
+# head unit decodes, the frame already fits the size box, and the frame rate
+# fits the level. The label alone isn't enough: some files claim 4.1 and exceed it.
 $goodProfiles = 'Constrained Baseline', 'Baseline', 'Main', 'High'
 if ($vcodec -ne 'h264' -or $vpix -ne 'yuv420p' -or $vprof -notin $goodProfiles -or
-    $vlevel -gt 41 -or $vwidth -gt $MaxWidth -or $vheight -gt $heightLimit) {
-    Write-Status 'Video' "Encode H.264 High, 8-bit, up to ${MaxWidth}x${heightLimit}"
+    $vlevel -gt $level -or $cut -gt 1 -or $vwidth -gt $MaxWidth -or $vheight -gt $heightLimit -or
+    ($level -gt 41 -and $vlevel -lt $level)) {
+    $slower = ''; $drop = ''
+    if ($cut -gt 1) {
+        $slower = ", $(Format-FrameRate $newNum $newDen) fps instead of $(Format-FrameRate $fpsNum $fpsDen)"
+        $drop = "fps=$newNum/$newDen,"
+    }
+    Write-Status 'Video' "Encode H.264 High, 8-bit, up to ${MaxWidth}x${heightLimit}$slower"
     # Limited range: a full-range (yuvj420p) source would otherwise come out full range again
     # and be re-encoded on every run.
     $vopts = @('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-profile:v', 'high',
-        '-level:v', '4.1', '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-vf',
-        "scale=w='min($MaxWidth,iw)':h='min($heightLimit,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv")
+        '-level:v', $levelName, '-maxrate', "${maxKbps}k", '-bufsize', "${maxKbps}k",
+        '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-vf',
+        "${drop}scale=w='min($MaxWidth,iw)':h='min($heightLimit,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv")
 }
 else {
     Write-Status 'Video' 'Copy H.264 without re-encoding' 'ok'
     $vopts = @('-c:v', 'copy')
 }
+if ($level -gt 41) {
+    Write-Status 'Check' "${outW}x${outH} needs H.264 level $levelName. Many head units stop at 4.1." 'warn'
+}
 if ($v['color_transfer'] -in 'smpte2084', 'arib-std-b67') {
     Write-Status 'Check' "HDR source ($($v['color_transfer'])). Colors may look washed out without tone mapping." 'warn'
 }
 
-# Audio is copied only if it's AAC with at most two channels.
+# Audio is copied only if it's AAC with at most two channels and 48 kHz.
 if (-not $acodec) {
     Write-Status 'Check' 'no audio stream. The MP4 will be silent.' 'warn'
     $aopts = @('-an')
 }
-elseif ($acodec -ne 'aac' -or $achan -gt 2) {
-    Write-Status 'Audio' 'Encode AAC stereo at 160 kb/s'
+elseif ($acodec -ne 'aac' -or $achan -gt 2 -or $arate -gt 48000) {
     $aopts = @('-map', '0:a:0', '-c:a', 'aac', '-ac', '2', '-b:a', '160k')
+    if ($arate -gt 48000) {
+        Write-Status 'Audio' 'Encode AAC stereo at 160 kb/s, 48 kHz'
+        $aopts += '-ar', '48000'
+    }
+    else { Write-Status 'Audio' 'Encode AAC stereo at 160 kb/s' }
 }
 else {
     Write-Status 'Audio' 'Copy AAC without re-encoding' 'ok'

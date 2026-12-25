@@ -83,9 +83,23 @@ PY
 gen() {  # gen <out> <ffmpeg output options...>
     local out="$1"; shift
     ffmpeg -hide_banner -loglevel error -nostdin -y \
-        -f lavfi -i "testsrc2=size=${SIZE:-640x360}:rate=24:duration=${DUR:-2}" \
-        -f lavfi -i "sine=frequency=440:duration=${DUR:-2}:sample_rate=48000" \
+        -f lavfi -i "testsrc2=size=${SIZE:-640x360}:rate=${RATE:-24}:duration=${DUR:-2}" \
+        -f lavfi -i "sine=frequency=440:duration=${DUR:-2}:sample_rate=${HZ:-48000}" \
         "$@" "$out"
+}
+
+# within_level <file> <level>: the file is labelled with that level, and its frames and frame rate are
+# within what H.264 table A-1 gives it (16x16 blocks per frame and per second)
+within_level() {
+    local w h label rate frame_max second_max
+    case "$2" in
+        41) frame_max=8192 second_max=245760 ;;
+        51) frame_max=36864 second_max=983040 ;;
+        *) return 1 ;;
+    esac
+    IFS=, read -r w h label rate <<< "$(f "$1" v:0 width,height,level,avg_frame_rate)"
+    [[ "$label" -eq "$2" ]] && awk -v w="$w" -v h="$h" -v n="${rate%/*}" -v d="${rate#*/}" -v fm="$frame_max" -v sm="$second_max" \
+        'BEGIN { b = int((w + 15) / 16) * int((h + 15) / 16); exit !(b > 0 && n > 0 && b <= fm && b * n / d <= sm && n / d <= 172) }'
 }
 
 cd "$work" || exit 1
@@ -113,6 +127,11 @@ SIZE=1920x360 gen wide.mp4 -map 0:v -map 1:a -c:v libx264 -profile:v high -pix_f
 # MPEG-2 Main profile, 8-bit 4:2:0, level 8: only the codec says it needs re-encoding
 gen mpeg2-main.mp4 -map 0:v -map 1:a -c:v mpeg2video -pix_fmt yuv420p -c:a aac -ac 2
 gen ac3-stereo.mp4 -map 0:v -map 1:a -c:v libx264 -profile:v high -pix_fmt yuv420p -c:a ac3 -ac 2
+# Labelled level 4.1 but past its limits: 720p at 120 fps, with 96 kHz sound, and 2160p
+SIZE=1280x720 RATE=120 DUR=1 HZ=96000 gen fast.mp4 -map 0:v -map 1:a -c:v libx264 -preset ultrafast -profile:v high \
+                -level:v 4.1 -pix_fmt yuv420p -c:a aac -ac 2 2>/dev/null
+SIZE=3840x2160 DUR=0.5 gen uhd.mp4 -map 0:v -map 1:a -c:v libx264 -preset ultrafast -profile:v high \
+                -level:v 4.1 -pix_fmt yuv420p -c:a aac -ac 2 2>/dev/null
 # Cover art: an MKV with an image attachment, and an MP3 whose only "video" is the cover
 ffmpeg -hide_banner -loglevel error -nostdin -y -f lavfi -i "color=c=orange:size=300x300:duration=1" -frames:v 1 cover.png
 ffmpeg -hide_banner -loglevel error -nostdin -y -i ok.mp4 -map 0 -c copy \
@@ -219,6 +238,22 @@ check "no audio: probe reports audio none"   grep -q 'audio none' <<< "$log"
 
 run --no-usb level51.mp4 >/dev/null 2>&1
 check "level 5.1: re-encoded to <= 4.1"      test "$(f level51-car.mp4 v:0 level)" -le 41
+# The label can lie, so the frame rate and size count too
+check "720p at 120 fps: the source is past level 4.1" not within_level fast.mp4 41
+log=$(run --no-usb fast.mp4 2>&1)
+check "720p at 120 fps: every second frame kept" test "$(f fast-car.mp4 v:0 avg_frame_rate)" = 60/1
+check "720p at 120 fps: within level 4.1"    within_level fast-car.mp4 41
+check "720p at 120 fps: x264 has no complaint" not grep -q 'level limit' <<< "$log"
+check "720p at 120 fps: length kept"         test "$(f fast-car.mp4 v:0 nb_frames)" = 60
+check "96 kHz AAC: re-encoded at 48 kHz"     test "$(f fast-car.mp4 a:0 codec_name,sample_rate)" = "aac,48000"
+log=$(run --no-usb fast-car.mp4 2>&1)
+check "limited rates: the output is copied next time" test "$(grep -c '^\[ok\] .*Copy .* without re-encoding' <<< "$log")" -eq 2
+log=$(run --no-usb --max-height 2160 uhd.mp4 2>&1)
+check "--max-height 2160: labelled with the level it needs" within_level uhd-car.mp4 51
+check "--max-height 2160: warns about the level" grep -qF '[!] Check    3840x2160 needs H.264 level 5.1.' <<< "$log"
+check "--max-height 2160: x264 has no complaint" not grep -q 'level limit' <<< "$log"
+log=$(run --no-usb --max-height 2160 uhd-car.mp4 2>&1)
+check "--max-height 2160: the output is copied next time" grep -Fq '[ok] Video   Copy H.264 without re-encoding' <<< "$log"
 log=$(run --no-usb hdr.mkv 2>&1)
 check "HDR source: warns"                    grep -q 'HDR source' <<< "$log"
 log=$(run --no-usb --force ok.mp4 2>&1)
