@@ -8,10 +8,11 @@ on:
 permissions:
   contents: read
 
-# A newer push to a pull request stops the run it replaces. Runs on main always finish.
+# A newer push to a pull request stops the run it replaces. On main each run has a group of its own,
+# so all of them finish.
 concurrency:
-  group: test-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   lint:
