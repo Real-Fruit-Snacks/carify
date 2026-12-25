@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # carify - convert a video so it plays from USB on a Uconnect head unit.
 # Target: H.264 8-bit (Baseline/Main/High, level <= 4.1, fits 1280x720),
-# AAC stereo, MP4 with faststart. Streams that already comply are copied.
+# AAC stereo up to 48 kHz, MP4 with faststart. Streams that already comply are copied.
 # https://github.com/Real-Fruit-Snacks/carify - MIT
 set -euo pipefail
 
@@ -122,29 +122,34 @@ fi
 # treating "-name" or "name:with:colons" as an option or protocol.
 probe() {
     ffprobe -v error -select_streams "$1" \
-        -show_entries stream=codec_name,pix_fmt,profile,level,width,height,color_transfer,channels \
+        -show_entries stream=codec_name,pix_fmt,profile,level,width,height,color_transfer,avg_frame_rate,r_frame_rate,channels,sample_rate \
         -of default=noprint_wrappers=1 "file:$in"
 }
 # tr: ffprobe for Windows (Git Bash, MSYS2) ends its lines with CRLF.
 vinfo=$(probe V:0 | tr -d '\r') || die "ffprobe could not read $in"
 ainfo=$(probe a:0 | tr -d '\r') || die "ffprobe could not read $in"
 
-vcodec='' vpix='' vprof='' vlevel='' vwidth='' vheight='' vtrc='' acodec='' achan=''
+vcodec='' vpix='' vprof='' vlevel='' vwidth='' vheight='' vtrc='' vavg='' vbase='' acodec='' achan='' arate=''
 while IFS='=' read -r k v; do
     case "$k" in
         codec_name) vcodec="$v" ;; pix_fmt) vpix="$v" ;; profile) vprof="$v" ;;
         level) vlevel="$v" ;; width) vwidth="$v" ;; height) vheight="$v" ;;
-        color_transfer) vtrc="$v" ;;
+        color_transfer) vtrc="$v" ;; avg_frame_rate) vavg="$v" ;; r_frame_rate) vbase="$v" ;;
     esac
 done <<< "$vinfo"
 while IFS='=' read -r k v; do
-    case "$k" in codec_name) acodec="$v" ;; channels) achan="$v" ;; esac
+    case "$k" in codec_name) acodec="$v" ;; channels) achan="$v" ;; sample_rate) arate="$v" ;; esac
 done <<< "$ainfo"
 
 [[ -n "$vcodec" ]] || die "no video stream found in $in"
 num() { [[ "$1" =~ ^[0-9]+$ ]] && printf '%s' "$1" || printf '%s' "$2"; }
 vwidth=$(num "$vwidth" 99999); vheight=$(num "$vheight" 99999)
-vlevel=$(num "$vlevel" 999);   achan=$(num "$achan" 99)
+vlevel=$(num "$vlevel" 999);   achan=$(num "$achan" 99); arate=$(num "$arate" 99999)
+# Frames per second as a fraction. 0/1 when the file gives none, which limits nothing.
+fps_num=0 fps_den=1
+for rate in "$vavg" "$vbase"; do
+    if [[ "$rate" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]]; then fps_num="${rate%/*}" fps_den="${rate#*/}"; break; fi
+done
 
 if [[ $dry -eq 1 ]]; then mode='Dry run. No files will be written.'; else mode='Prepare MP4'; fi
 line "$c_tag" "[i] Carify" "$CARIFY_VERSION  $mode"
@@ -155,32 +160,84 @@ else
     say Source "video $vcodec/$vpix/${vprof:-?} ${vwidth}x${vheight}  audio none"
 fi
 
+# --- H.264 level ---------------------------------------------------------
+# The frame FFmpeg's scale filter will make: inside the size box, same shape.
+fit_w=$(( vwidth < max_w ? vwidth : max_w )); fit_h=$(( vheight < max_h ? vheight : max_h ))
+out_w=$fit_w out_h=$fit_h
+if (( vwidth > 0 && vheight > 0 )); then
+    out_w=$(( (2 * fit_h * vwidth + vheight) / (2 * vheight) )); (( out_w <= fit_w )) || out_w=$fit_w
+    out_h=$(( (2 * fit_w * vheight + vwidth) / (2 * vwidth) )); (( out_h <= fit_h )) || out_h=$fit_h
+fi
+blocks=$(( ((out_w + 15) / 16) * ((out_h + 15) / 16) ))
+# H.264 table A-1: level, then its limits in 16x16 blocks per second, blocks per
+# frame and kb/s (High profile). A frame too large for 4.1, which takes a raised
+# --max-height, gets the first level that holds it at its frame rate.
+for row in '41 245760 8192 62500' '42 522240 8704 62500' '50 589824 22080 168750' '51 983040 36864 300000' \
+           '52 2073600 36864 300000' '60 4177920 139264 300000' '61 8355840 139264 600000' '62 16711680 139264 1000000'; do
+    read -r level block_rate frame_blocks max_kbps <<< "$row"
+    (( blocks <= frame_blocks )) || continue
+    # Keep one frame in <cut> to stay within the level.
+    cut=$(( (fps_num * blocks + block_rate * fps_den - 1) / (block_rate * fps_den) ))
+    (( level > 41 && cut > 1 )) || break
+done
+# No level goes past 172 frames per second.
+cut172=$(( (fps_num + 172 * fps_den - 1) / (172 * fps_den) ))
+(( cut >= cut172 )) || cut=$cut172
+new_num=$fps_num new_den=$fps_den
+if (( cut > 1 )); then
+    # Dropping every second or third frame keeps motion even. If that would leave
+    # fewer than film's 23.976, take the most whole frames the level allows.
+    new_den=$(( fps_den * cut ))
+    if (( new_num * 1001 < 24000 * new_den )); then new_num=$(( block_rate / blocks )) new_den=1; fi
+fi
+fps() {  # fps <numerator> <denominator>: at most two decimals
+    local h=$(( (200 * $1 + $2) / (2 * $2) )) s
+    s=$(printf '%d.%02d' $(( h / 100 )) $(( h % 100 ))); s="${s%0}"; s="${s%0}"
+    printf '%s' "${s%.}"
+}
+
 # --- decide --------------------------------------------------------------
 # Video is copied only if it's 8-bit 4:2:0 H.264 in a profile and level the
-# head unit decodes, and the frame already fits the size box.
+# head unit decodes, the frame already fits the size box, and the frame rate
+# fits the level. The label alone isn't enough: some files claim 4.1 and exceed it.
 vopts=(-c:v copy)
-if [[ "$vcodec" != h264 || "$vpix" != yuv420p || "$vlevel" -gt 41 \
+if [[ "$vcodec" != h264 || "$vpix" != yuv420p || "$vlevel" -gt "$level" || "$cut" -gt 1 \
       || "$vwidth" -gt "$max_w" || "$vheight" -gt "$max_h" ]] \
+   || [[ "$level" -gt 41 && "$vlevel" -lt "$level" ]] \
    || ! [[ "$vprof" =~ ^(Constrained\ Baseline|Baseline|Main|High)$ ]]; then
-    say Video "Encode H.264 High, 8-bit, up to ${max_w}x${max_h}"
+    slower='' drop=''
+    if (( cut > 1 )); then
+        slower=", $(fps "$new_num" "$new_den") fps instead of $(fps "$fps_num" "$fps_den")"
+        drop="fps=$new_num/$new_den,"
+    fi
+    say Video "Encode H.264 High, 8-bit, up to ${max_w}x${max_h}$slower"
     # Limited range: a full-range (yuvj420p) source would otherwise come out
     # full range again and be re-encoded on every run.
-    vopts=(-c:v libx264 -preset veryfast -crf 20 -profile:v high -level:v 4.1 -pix_fmt yuv420p -color_range tv
-           -vf "scale=w='min($max_w,iw)':h='min($max_h,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv")
+    vopts=(-c:v libx264 -preset veryfast -crf 20 -profile:v high -level:v "$(( level / 10 )).$(( level % 10 ))"
+           -maxrate "${max_kbps}k" -bufsize "${max_kbps}k" -pix_fmt yuv420p -color_range tv
+           -vf "${drop}scale=w='min($max_w,iw)':h='min($max_h,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv")
 else
     ok Video "Copy H.264 without re-encoding"
+fi
+if (( level > 41 )); then
+    warn "${out_w}x${out_h} needs H.264 level $(( level / 10 )).$(( level % 10 )). Many head units stop at 4.1."
 fi
 case "$vtrc" in
     smpte2084|arib-std-b67) warn "HDR source ($vtrc). Colors may look washed out without tone mapping." ;;
 esac
 
-# Audio is copied only if it's AAC with at most two channels.
+# Audio is copied only if it's AAC with at most two channels and 48 kHz.
 if [[ -z "$acodec" ]]; then
     warn "no audio stream. The MP4 will be silent."
     aopts=(-an)
-elif [[ "$acodec" != aac || "$achan" -gt 2 ]]; then
-    say Audio "Encode AAC stereo at 160 kb/s"
+elif [[ "$acodec" != aac || "$achan" -gt 2 || "$arate" -gt 48000 ]]; then
     aopts=(-map 0:a:0 -c:a aac -ac 2 -b:a 160k)
+    if [[ "$arate" -gt 48000 ]]; then
+        say Audio "Encode AAC stereo at 160 kb/s, 48 kHz"
+        aopts+=(-ar 48000)
+    else
+        say Audio "Encode AAC stereo at 160 kb/s"
+    fi
 else
     ok Audio "Copy AAC without re-encoding"
     aopts=(-map 0:a:0 -c:a copy)

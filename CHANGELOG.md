@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Fixed
+- Video faster than H.264 level 4.1 allows, such as 120 fps at 720p, was written at full speed with a level 4.1 label. It now keeps every second or third frame, so 120 fps becomes 60. Files that carry the label but exceed the level are converted instead of copied.
+- With a raised height limit, frames too large for level 4.1 were labeled 4.1 as well. They now get the first level that fits them, and a warning that many head units stop at 4.1.
+- Encodes stay under the data rate of their level, 62.5 Mb/s at 4.1. Very noisy video could exceed it.
+- Audio above 48 kHz is converted to 48 kHz. AAC at 96 kHz used to be copied.
+
 Changed
 - The project page downloads one background image, for the theme in use, as WebP instead of PNG. A first visit is about 1.3 MB smaller.
 

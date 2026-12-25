@@ -85,7 +85,8 @@ cmd_tail() { lines -sn -dn -map_metadata 0 -movflags +faststart -f mp4 "file:$1"
 scale720="scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv"
 scale1080="scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv"
 reencode() {
-    lines -c:v libx264 -preset veryfast -crf 20 -profile:v high -level:v 4.1 -pix_fmt yuv420p -color_range tv -vf "$1" \
+    lines -c:v libx264 -preset veryfast -crf 20 -profile:v high -level:v 4.1 -maxrate 62500k -bufsize 62500k \
+        -pix_fmt yuv420p -color_range tv -vf "$1" \
         -map 0:a:0 -c:a aac -ac 2 -b:a 160k
 }
 want_ok=$(cmd_head ok.mp4; lines -c:v copy -map 0:a:0 -c:a copy; cmd_tail .ok-car.mp4.part)
@@ -97,8 +98,8 @@ want_fhd=$(cmd_head full-hd.mp4; lines -c:v copy -map 0:a:0 -c:a copy; cmd_tail 
 gen() {  # gen <out> <ffmpeg output options...>
     local out="$1"; shift
     ffmpeg -hide_banner -loglevel error -nostdin -y \
-        -f lavfi -i "testsrc2=size=${SIZE:-640x360}:rate=24:duration=2" \
-        -f lavfi -i "sine=frequency=440:duration=2:sample_rate=48000" \
+        -f lavfi -i "testsrc2=size=${SIZE:-640x360}:rate=${RATE:-24}:duration=${DUR:-2}" \
+        -f lavfi -i "sine=frequency=440:duration=${DUR:-2}:sample_rate=${HZ:-48000}" \
         "$@" "$out"
 }
 
@@ -111,6 +112,21 @@ gen hevc10.mkv  -map 0:v -map 1:a -c:v libx265 -pix_fmt yuv420p10le -x265-params
                 -c:a ac3 -ac 6 -s 1920x1080
 SIZE=1920x1080 gen full-hd.mp4  -map 0:v -map 1:a -c:v libx264 -profile:v high -level:v 4.1 -pix_fmt yuv420p -c:a aac -ac 2
 gen silent.mp4  -map 0:v -c:v libx264 -pix_fmt yuv420p
+# Short H.264 clips labelled level 4.1, for the limits on frame rate, frame size and sample rate
+clip() {  # clip <out> <size> <frame rate> [sample rate]
+    SIZE="$2" RATE="$3" HZ="${4:-48000}" DUR=0.25 gen "$1" -map 0:v -map 1:a -c:v libx264 -preset ultrafast \
+        -profile:v high -level:v 4.1 -pix_fmt yuv420p -c:a aac -ac 2 2>/dev/null
+}
+clip r720p60.mp4 1280x720 60
+clip r720p120.mp4 1280x720 120 96000
+clip r720p144.mp4 1280x720 144 44100
+clip r480p120.mp4 854x480 120
+clip r360p240.mp4 640x360 240
+clip r1080p5994.mp4 1920x1080 60000/1001
+clip r1080p40.mp4 1920x1080 40
+clip r1080p30.mp4 1920x1080 30
+clip r2160p24.mp4 3840x2160 24
+clip r2160p60.mp4 3840x2160 60
 head -c 50000 /dev/urandom > broken.mkv
 cp ok.mp4 "my movie.mp4"
 mkdir -p a3/usb exists normal
@@ -131,6 +147,9 @@ dry spaces      --dry-run --no-usb "my movie.mp4"
 dry missing     --dry-run --no-usb missing.mp4
 dry broken      --dry-run --no-usb broken.mkv
 dry broken_real --no-usb broken.mkv
+for clip in r720p60 r720p120 r720p144 r480p120 r360p240 r1080p5994; do dry "$clip" --dry-run --no-usb "$clip.mp4"; done
+for clip in r1080p5994 r1080p40 r1080p30; do dry "${clip}_1080" --dry-run --no-usb --max-height 1080 "$clip.mp4"; done
+for clip in r2160p24 r2160p60 r720p60; do dry "${clip}_2160" --dry-run --no-usb --max-height 2160 "$clip.mp4"; done
 (cd normal && dry silent_real --no-usb silent.mp4)
 (cd a3 && CARIFY_USB_DIR=usb dry a3 --dry-run ok.mp4)
 (cd a3 && CARIFY_USB_DIR=usb dry a3_out --dry-run ok.mp4 out.mp4)
@@ -167,6 +186,35 @@ check "no audio stream: -an where the audio arguments go" eval '
 check "--max-height 1080 hevc10.mkv: scale fits 1920x1080" grep -Fxq "$scale1080" "$logs/hevc1080.out"
 check "name with spaces: input is one file: line" eval '
     [[ $(code spaces) -eq 0 ]] && grep -Eq "^file:(.*[/\\\\])?my movie\\.mp4$" <<< "$(input_arg spaces)"'
+
+# plan <run> <level, or copy> <fps filter, or -> <what the Video line ends with>
+# What a level allows is in 16x16 blocks per second: 245760 at 4.1, so 68.2 fps at 720p and 30.1 at 1080p.
+plan() {
+    local video level filter
+    video=$(sed -n "s/^\[[a-z]*\] Video *//p" "$logs/$1.err")
+    level=$(awk 'p { print; exit } $0 == "-level:v" { p = 1 }' "$logs/$1.out")
+    filter=$(sed -n "s/^\(fps=[^,]*\),scale=.*/\1/p" "$logs/$1.out")
+    [[ "${level:-copy}" == "$2" && "${filter:--}" == "$3" && "$video" == *"$4" ]] && return
+    printf '      got: %s | %s | %s\n' "${level:-copy}" "${filter:--}" "$video"; return 1
+}
+copied="Copy H.264 without re-encoding"
+check "720p at 60 fps: copied"                     plan r720p60 copy - "$copied"
+check "720p at 120 fps: every second frame"        plan r720p120 4.1 fps=120/2 "up to 1280x720, 60 fps instead of 120"
+check "720p at 144 fps: every third frame"         plan r720p144 4.1 fps=144/3 ", 48 fps instead of 144"
+check "480p at 120 fps: within the level, copied"  plan r480p120 copy - "$copied"
+check "360p at 240 fps: no level goes past 172"    plan r360p240 4.1 fps=240/2 ", 120 fps instead of 240"
+check "1080p at 59.94 fps, made 720p: rate kept"   plan r1080p5994 4.1 - "up to 1280x720"
+check "1080p at 59.94 fps, kept 1080p: 29.97"      plan r1080p5994_1080 4.1 fps=60000/2002 "up to 1920x1080, 29.97 fps instead of 59.94"
+check "1080p at 40 fps: 30, not 20"                plan r1080p40_1080 4.1 fps=30/1 ", 30 fps instead of 40"
+check "1080p at 30 fps: copied"                    plan r1080p30_1080 copy - "$copied"
+check "2160p at 24 fps labelled 4.1: level 5.1"    plan r2160p24_2160 5.1 - "up to 3840x2160"
+check "2160p at 60 fps: level 5.2, rate kept"      plan r2160p60_2160 5.2 - "up to 3840x2160"
+check "720p under a 2160 limit: still level 4.1"   plan r720p60_2160 copy - "$copied"
+check "2160p: warns that head units may stop at 4.1" grep -Fxq "[!] Check    3840x2160 needs H.264 level 5.1. Many head units stop at 4.1." "$logs/r2160p24_2160.err"
+check "720p: no level warning" eval '! grep -Fq "needs H.264 level" "$logs/r720p60_2160.err"'
+check "96 kHz AAC: encoded at 48 kHz" eval '
+    grep -Fxq "[i] Audio    Encode AAC stereo at 160 kb/s, 48 kHz" "$logs/r720p120.err" && [[ "$(before_sn r720p120)" == 48000 ]]'
+check "44.1 kHz AAC: copied" grep -Fxq "[ok] Audio   Copy AAC without re-encoding" "$logs/r720p144.err"
 
 check "dry run: no output file written" eval '
     [[ $(code a3) -eq 0 ]] && grep -Fxq ffmpeg "$logs/a3.out" && test ! -e a3/ok-car.mp4'

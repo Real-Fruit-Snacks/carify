@@ -65,7 +65,7 @@ bash ./carify --max-height 480 --no-usb -- 'movie.mkv' 'short-trip.mp4'
 
 Use `--` before a Bash file name that starts with a dash. In PowerShell, use `-In` and the literal path. Enclose paths containing spaces in quotes.
 
-Height accepts whole numbers from 144 to 4320. Odd values round down to an even number. The default fits a 1280 × 720 frame without stretching. A larger limit can exceed what a head unit or H.264 level 4.1 supports. See the [conversion rules](https://github.com/Real-Fruit-Snacks/carify/blob/main/docs/DESIGN.md).
+Height accepts whole numbers from 144 to 4320. Odd values round down to an even number. The default fits a 1280 × 720 frame without stretching. Video too fast for H.264 level 4.1 at its size loses every second or third frame, so 120 fps becomes 60. Frames larger than level 4.1 allows get a higher level and a warning, because many head units can’t play them. See the [conversion rules](https://github.com/Real-Fruit-Snacks/carify/blob/main/docs/DESIGN.md).
 
 ## Copy to a USB drive
 
