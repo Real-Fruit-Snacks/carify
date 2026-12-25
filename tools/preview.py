@@ -104,6 +104,12 @@ def verify():
         image = (DOCS / "assets" / f"{stem}.png").read_bytes()
         require(image.startswith(b"\x89PNG\r\n\x1a\n") and
                 tuple(int.from_bytes(image[i:i + 4], "big") for i in (16, 20)) == size, f"Invalid {stem} export")
+    for mode in ("dark", "light"):
+        image = (DOCS / "assets" / f"afterglow-{mode}-static.webp").read_bytes()
+        # A lossy WebP holds its size as two 14-bit numbers behind the frame's start code.
+        require(image[:4] == b"RIFF" and image[8:16] == b"WEBPVP8 " and image[23:26] == b"\x9d\x01\x2a" and
+                tuple(int.from_bytes(image[i:i + 2], "little") & 0x3FFF for i in (26, 28)) == (1600, 800),
+                f"Invalid {mode} background")
     for family in ("big-shoulders-stencil", "albert-sans", "azeret-mono"):
         for subset in ("latin", "latin-ext"):
             path = DOCS / "fonts" / f"{family}-{subset}.woff2"

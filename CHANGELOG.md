@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+Changed
+- The project page downloads one background image, for the theme in use, as WebP instead of PNG. A first visit is about 1.3 MB smaller.
+
 ## v1.4.0
 
 - Preserve the source if a USB copy points back to it, including through a hard link. Keep the local MP4 when the USB step fails.
