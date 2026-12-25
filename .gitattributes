@@ -14,5 +14,6 @@ docs/*.webmanifest  text eol=lf
 docs/assets/*.svg   text eol=lf
 docs/assets/*.toml  text eol=lf
 *.png               binary
+*.webp              binary
 *.ico               binary
 *.woff2             binary

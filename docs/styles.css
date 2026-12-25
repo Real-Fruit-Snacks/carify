@@ -145,12 +145,12 @@ html[data-theme="light"] #sample-frame { box-shadow:0 .7rem 1.3rem #18334A33; bo
   box-shadow:0 .875rem 2rem #02060C88;
 }
 #sample-frame.portrait { background:#050507 }
-.sample-still { height:100%; background:url("assets/afterglow-dark-static.png?v=3.3.2") center/cover }
+.sample-still { height:100%; background:url("assets/afterglow-dark-static.webp") center/cover }
 #sample-frame.portrait .sample-still {
   aspect-ratio:406/720; margin-inline:auto; background-image:url("assets/phone-still.png");
 }
-[data-active="1"] .sample-still { background-image:url("assets/afterglow-light-static.png?v=3.3.2") }
-[data-active="3"] .sample-still { background-image:url("assets/road.svg"),url("assets/afterglow-dark-static.png?v=3.3.2") }
+[data-active="1"] .sample-still { background-image:url("assets/afterglow-light-static.webp") }
+[data-active="3"] .sample-still { background-image:url("assets/road.svg"),url("assets/afterglow-dark-static.webp") }
 #frame-label {
   display:flex; align-items:center; justify-content:center; gap:.65rem;
   color:#C0DAEB; text-align:center; font-size:.9rem;
