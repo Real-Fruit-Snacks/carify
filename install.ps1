@@ -1,20 +1,34 @@
-# Installs carify.ps1 to $HOME\bin and puts that folder on your user PATH.
-#   irm https://raw.githubusercontent.com/Real-Fruit-Snacks/carify/main/install.ps1 | iex
+# Installs carify.ps1 to $HOME\bin from the latest release, after checking its SHA-256, and puts
+# that folder on your user PATH.
+#   irm https://github.com/Real-Fruit-Snacks/carify/releases/latest/download/install.ps1 | iex
 # Offline, in the folder unzipped from a release's carify-<version>-offline.zip:
 #   .\install.ps1
 #   (run as a file next to carify.ps1, it installs that copy instead of downloading)
+# To remove carify and its PATH entry again:
+#   .\install.ps1 -Uninstall
 # $env:CARIFY_BIN = '<dir>'   install somewhere else
 # $env:CARIFY_NO_PATH = '1'  keep the user PATH as it is
-# $env:CARIFY_REF = 'v1.4.0'  install a tagged version instead of main
-# $env:CARIFY_URL = '<url>'   download the script from a mirror
+# $env:CARIFY_REF = 'v1.4.0'  install that release instead of the latest (v1.2.0 or newer)
+# $env:CARIFY_REF = 'main'    install unreleased code, which has no checksum to check
+# $env:CARIFY_URL = '<url>'   download the script from a mirror you trust, without a checksum
+param([switch]$Uninstall)
 & {
+    param([switch]$Uninstall)
     $ErrorActionPreference = 'Stop'
+    # Windows PowerShell draws a progress bar that slows downloads down.
+    $ProgressPreference = 'SilentlyContinue'
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-    $ref = if ($env:CARIFY_REF) { $env:CARIFY_REF } else { 'main' }
+    $releases = 'https://github.com/Real-Fruit-Snacks/carify/releases'
+    $ref = $env:CARIFY_REF
     $bin = if ($env:CARIFY_BIN) { $env:CARIFY_BIN } else { Join-Path $HOME 'bin' }
     $bin = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($bin)
-    $url = if ($env:CARIFY_URL) { $env:CARIFY_URL } else { "https://raw.githubusercontent.com/Real-Fruit-Snacks/carify/$ref/carify.ps1" }
+    # Where the script comes from, and the release's checksum list where there is one.
+    $sums = $null
+    if ($env:CARIFY_URL) { $url = $env:CARIFY_URL }
+    elseif (-not $ref) { $url = "$releases/latest/download/carify.ps1"; $sums = "$releases/latest/download/SHA256SUMS.txt" }
+    elseif ($ref -match '^v[0-9]') { $url = "$releases/download/$ref/carify.ps1"; $sums = "$releases/download/$ref/SHA256SUMS.txt" }
+    else { $url = "https://raw.githubusercontent.com/Real-Fruit-Snacks/carify/$ref/carify.ps1" }
     # $PSScriptRoot is this script's folder when it runs as a file, and empty when it is piped
     # to iex. CARIFY_URL or CARIFY_REF still mean download.
     $local = if ($PSScriptRoot -and -not $env:CARIFY_URL -and -not $env:CARIFY_REF) { Join-Path $PSScriptRoot 'carify.ps1' }
@@ -38,25 +52,64 @@
         }
     }
 
-    New-Item -ItemType Directory -Force -Path $bin | Out-Null
+    # A PATH value without one folder. Other entries keep their order and spelling.
+    function Get-PathWithout([string]$Value, [string]$Folder) {
+        @($Value -split ';' | Where-Object { $_ -and $_.TrimEnd('\', '/') -ne $Folder.TrimEnd('\', '/') }) -join ';'
+    }
     $dest = Join-Path $bin 'carify.ps1'
+    $marker = '(?m)^\$CarifyVersion = ''[0-9]+\.[0-9]+\.[0-9]+''\r?$'
+    if ($Uninstall) {
+        if (-not [IO.File]::Exists($dest)) { Write-Host "[i] Carify is not installed in $bin" }
+        elseif ([IO.File]::ReadAllText($dest) -notmatch $marker) { throw "[x] $dest is not Carify. Left it alone." }
+        else {
+            [IO.File]::Delete($dest)
+            Write-Host "[ok] Removed $dest"
+        }
+        if ($isWin -and $env:CARIFY_NO_PATH -ne '1') {
+            $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+            $without = Get-PathWithout $userPath $bin
+            if ($without -eq (Get-PathWithout $userPath '')) { return }
+            # The folder may hold your other tools, which need the entry.
+            if ([IO.Directory]::Exists($bin) -and @([IO.Directory]::GetFileSystemEntries($bin)).Count) {
+                Write-Host "[i] Kept $bin on your user PATH, because it holds other files."
+            }
+            else {
+                [Environment]::SetEnvironmentVariable('Path', $without, 'User')
+                Write-Host "[ok] Removed $bin from your user PATH for new terminals."
+            }
+        }
+        return
+    }
+
+    New-Item -ItemType Directory -Force -Path $bin | Out-Null
     if ($local -and [IO.File]::Exists($local)) {
         $from = $local
         Write-Host "[i] Installing the local script from $local"
-        $body = [IO.File]::ReadAllText($local)
+        $bytes = [IO.File]::ReadAllBytes($local)
     }
     else {
         $from = $url
-        Write-Host "[i] Downloading Carify ($ref)"
-        $body = (Invoke-WebRequest -UseBasicParsing -Uri $url).Content
-        if ($body -is [byte[]]) { $body = [Text.Encoding]::UTF8.GetString($body) }
+        Write-Host "[i] Downloading Carify ($(if ($ref) { $ref } else { 'latest release' }))"
+        # The bytes as sent: what the checksum covers, and what is installed.
+        [byte[]]$bytes = (Invoke-WebRequest -UseBasicParsing -Uri $url).RawContentStream.ToArray()
+        if ($sums) {
+            try { $list = [Text.Encoding]::ASCII.GetString((Invoke-WebRequest -UseBasicParsing -Uri $sums).RawContentStream.ToArray()) }
+            catch { throw "[x] Could not download the checksums from $sums. Nothing was installed. $($_.Exception.Message)" }
+            $want = @($list -split '\r?\n' | Where-Object { $_ -match '^\S+\s+\*?carify\.ps1\s*$' } | ForEach-Object { ($_ -split '\s+')[0] })
+            $got = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($bytes)).Replace('-', '')
+            if ($want.Count -ne 1 -or $want[0] -ne $got) {
+                throw "[x] The download does not match its SHA-256 in $sums. Nothing was installed."
+            }
+            Write-Host '[ok] SHA-256 matches the release'
+        }
+        else { Write-Host "[!] This download has no checksum to check: $url" }
     }
-    if ($body -notmatch '(?m)^\$CarifyVersion = ''[0-9]+\.[0-9]+\.[0-9]+''\r?$') {
+    if ([Text.Encoding]::UTF8.GetString($bytes) -notmatch $marker) {
         throw "[x] Could not identify Carify in $from"
     }
     $stage = Join-Path $bin ('.carify-' + [Guid]::NewGuid().ToString('N'))
     try {
-        [IO.File]::WriteAllText($stage, $body)
+        [IO.File]::WriteAllBytes($stage, $bytes)
         if ([IO.File]::Exists($dest)) {
             [IO.File]::Replace($stage, $dest, [NullString]::Value)
         }
@@ -85,4 +138,4 @@
     $example = if (($env:PATH -split [IO.Path]::PathSeparator) -contains $bin) { 'carify.ps1' }
                else { "& '$($dest.Replace("'", "''"))'" }
     Write-Host "[i] Preview a file with $example movie.mkv -DryRun"
-}
+} -Uninstall:$Uninstall
