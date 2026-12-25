@@ -8,7 +8,13 @@ set -uo pipefail
 target="${1:-bash}"
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/carify-test.XXXXXX")
-trap 'rm -rf -- "$work"' EXIT
+port='' server=''
+cleanup() {
+    # Windows won't delete the folder until the server that runs in it has ended.
+    [[ -z "$port" ]] || { curl -s "http://127.0.0.1:$port/quit"; wait "$server"; }
+    rm -rf -- "$work"
+}
+trap cleanup EXIT
 export NO_COLOR=1
 unset CARIFY_USB_DIR CARIFY_URL CARIFY_REF
 
@@ -519,6 +525,98 @@ if [[ "$target" != bash ]]; then
     check "install.ps1: run as a file, installs the carify.ps1 beside it" grep -qF "= '9.9.9'" "$work/psbin/carify.ps1"
     (cd "$work/unzipped-ps" && no_network CARIFY_BIN="$work/psbin2" "$target" -NoProfile -Command 'Get-Content -Raw ./install.ps1 | Invoke-Expression') >/dev/null 2>&1
     check "install.ps1: piped to iex, ignores the carify.ps1 in the folder" not grep -qsF "= '9.9.9'" "$work/psbin2/carify.ps1"
+fi
+
+# Installing from a release. A server on this computer stands in for GitHub: it sends
+# latest/download on to the newest tag, as GitHub does. Each tag has its own fault.
+publish() {  # publish <tag>: a release whose scripts say that version, with a matching checksum list
+    local dir="releases/download/$1"
+    mkdir -p "$dir"
+    sed "s/^CARIFY_VERSION=.*/CARIFY_VERSION=\"${1#v}\"/" "$root/carify" > "$dir/carify"
+    sed "s/^\(.CarifyVersion = '\)[^']*'/\1${1#v}'/" "$root/carify.ps1" > "$dir/carify.ps1"
+    (cd "$dir" && "${py[@]}" -c 'import hashlib, sys
+for name in sys.argv[1:]: print(hashlib.sha256(open(name, "rb").read()).hexdigest() + "  " + name)' carify carify.ps1) | tr -d '\r' > "$dir/SHA256SUMS.txt"
+}
+publish v9.9.9; publish v9.9.8; publish v9.9.7; publish v9.9.6; publish v9.9.5
+printf '# one more line\n' | tee -a releases/download/v9.9.7/carify >> releases/download/v9.9.7/carify.ps1
+rm releases/download/v9.9.6/SHA256SUMS.txt
+sed -i.bak 's/  carify/  other-carify/' releases/download/v9.9.5/SHA256SUMS.txt
+cat > server.py <<'PY'
+import http.server, threading
+LATEST = "/releases/latest/download/"
+class Releases(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == "/quit":
+            threading.Thread(target=self.server.shutdown).start()
+        if self.path == "/quit" or self.path.startswith(LATEST):
+            self.send_response(204 if self.path == "/quit" else 302)
+            self.send_header("Location", "/releases/download/v9.9.9/" + self.path[len(LATEST):])
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        else:
+            super().do_GET()
+    def log_message(self, *args): pass
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Releases)
+with open("port.new", "w") as fh: fh.write(str(server.server_port))
+__import__("os").replace("port.new", "port.txt")
+timer = threading.Timer(600, server.shutdown); timer.daemon = True; timer.start()
+server.serve_forever()
+PY
+"${py[@]}" server.py >/dev/null 2>&1 &
+server=$!
+for _ in $(seq 100); do [[ -s port.txt ]] && break; sleep 0.1; done
+port=$(cat port.txt)
+mkdir -p online
+for name in install.sh install.ps1; do
+    sed "s#https://github.com/Real-Fruit-Snacks/carify/releases#http://127.0.0.1:$port/releases#" "$root/$name" > "online/$name"
+done
+script=carify; [[ "$target" == bash ]] || script=carify.ps1
+installer=install.sh; [[ "$target" == bash ]] || installer=install.ps1
+install() {  # install <folder> <options...>: runs the installer against the stand-in
+    local to="$1"; shift
+    if [[ "$target" == bash ]]; then CARIFY_BIN="$work/$to" sh online/install.sh "$@"
+    else CARIFY_NO_PATH=1 CARIFY_BIN="$work/$to" "$target" -NoProfile -ExecutionPolicy Bypass -File online/install.ps1 "$@"; fi 2>&1
+}
+installed() { grep -Eq "^.?C(ARIFY_VERSION=|arifyVersion = )[\"']$2[\"']" "$1/$script"; }
+only() { test "$(ls -A "$1")" = "$2"; }
+untouched() { installed older 9.9.8 && only older "$script"; }
+if [[ "$target" == bash ]]; then log=$(CARIFY_BIN="$work/latest" sh < online/install.sh 2>&1)
+else log=$(CARIFY_BIN="$work/latest" "$target" -NoProfile -Command 'Get-Content -Raw ./online/install.ps1 | Invoke-Expression' 2>&1); fi
+check "$installer: installs the latest release"  installed latest 9.9.9
+check "$installer: the bytes are the release's"  cmp -s "latest/$script" "releases/download/v9.9.9/$script"
+check "$installer: says the checksum matches"    grep -qF '[ok] SHA-256 matches the release' <<< "$log"
+check "$installer: leaves nothing else behind"   only latest "$script"
+CARIFY_REF=v9.9.8 install older >/dev/null
+check "$installer: CARIFY_REF installs that release" installed older 9.9.8
+for fault in "v9.9.7 changed script" "v9.9.6 no checksum list" "v9.9.5 script not on the list" "v0.0.1 no such release"; do
+    log=$(CARIFY_REF="${fault%% *}" install older)
+    check "$installer: ${fault#* }: fails"       test $? -ne 0
+    check "$installer: ${fault#* }: older copy kept, nothing else left" untouched
+done
+log=$(CARIFY_REF=v9.9.7 install fresh)
+check "$installer: changed script: gives the reason" grep -qF 'does not match its SHA-256' <<< "$log"
+check "$installer: changed script: not installed" only fresh ""
+if [[ "$target" == bash ]]; then remove=--uninstall; else remove=-Uninstall; fi
+printf 'keep me' > older/other-tool
+install older "$remove" >/dev/null
+check "$installer $remove: removes only Carify"  only older other-tool
+log=$(install older "$remove")
+check "$installer $remove: again: succeeds"      test $? -eq 0
+check "$installer $remove: again: says so"       grep -qF 'not installed' <<< "$log"
+printf 'something else' > "older/$script"
+install older "$remove" >/dev/null
+check "$installer $remove: refuses another program of that name" test $? -ne 0
+check "$installer $remove: leaves that program"  grep -qF 'something else' "older/$script"
+if [[ "$target" != bash ]]; then
+    cat > path-entry.ps1 <<'PS'
+param([string]$Install)
+$ast = [Management.Automation.Language.Parser]::ParseFile($Install, [ref]$null, [ref]$null)
+$fn = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-PathWithout' }, $true)
+. ([scriptblock]::Create($fn.Extent.Text))
+Get-PathWithout 'C:\one;c:\Users\me\BIN\;%USERPROFILE%\two;C:\Users\me\bin2;' 'C:\Users\me\bin'
+PS
+    check "install.ps1 -Uninstall: takes one folder off PATH" test \
+        "$("$target" -NoProfile -ExecutionPolicy Bypass -File path-entry.ps1 "$root/install.ps1" | tr -d '\r')" = 'C:\one;%USERPROFILE%\two;C:\Users\me\bin2'
 fi
 
 # Replay several saved policies with an in-memory provider. The installer is

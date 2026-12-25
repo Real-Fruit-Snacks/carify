@@ -9,7 +9,11 @@ Fixed
 - Audio above 48 kHz is converted to 48 kHz. AAC at 96 kHz used to be copied.
 
 Changed
+- The installers download the latest release instead of the newest code on `main`, and compare it with the release's `SHA256SUMS.txt`. If it doesn't match, nothing is installed. `CARIFY_REF=main` still installs unreleased code, without a checksum.
 - The project page downloads one background image, for the theme in use, as WebP instead of PNG. A first visit is about 1.3 MB smaller.
+
+Added
+- `sh ./install.sh --uninstall` and `.\install.ps1 -Uninstall` remove the installed script. On Windows the folder also leaves your user PATH if nothing else is in it.
 
 ## v1.4.0
 

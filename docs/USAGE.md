@@ -79,10 +79,12 @@ The USB step is optional. If no drive is found, the saved local MP4 is still a s
 
 The scripts work in the extracted folder. To run Carify from other folders, review the installer and run `.\install.ps1` on Windows or `sh ./install.sh` on macOS or Linux. When run beside the matching script, each installer uses that file without a network connection unless you set `CARIFY_REF` or `CARIFY_URL`.
 
+Without a matching script beside it, the installer downloads the latest release and compares the script with that release’s `SHA256SUMS.txt`. If they differ, or the list can’t be downloaded, it installs nothing.
+
 - PowerShell installs `carify.ps1` in `$HOME\bin`. It adds that folder to your user PATH on Windows unless `CARIFY_NO_PATH=1`. It leaves execution policy unchanged. If policy blocks unsigned scripts, check with your administrator.
 - Bash installs `carify` in `~/.local/bin`. Add that folder to PATH if needed. The installer can print the command for your shell profile.
 - To upgrade, verify the next ZIP, extract it into a fresh folder and run the same installer with the same `CARIFY_BIN`. The installer replaces the installed script. It leaves existing videos alone. Reopen the terminal and check the version.
-- To remove Carify, delete just the installed script. Only remove a PATH entry if other tools don’t use it.
+- To remove Carify, run `.\install.ps1 -Uninstall` or `sh ./install.sh --uninstall`, with the same `CARIFY_BIN` if you set one. This deletes just the installed script. On Windows it also removes the folder from your user PATH if nothing else is in it. On macOS and Linux, remove the PATH line from your shell profile yourself if other tools don’t use it.
 
 ## Environment variables
 
@@ -92,9 +94,9 @@ The scripts work in the extracted folder. To run Carify from other folders, revi
 | `CARIFY_THEME` | Use `light` or `dayshift` for a light terminal and `dark` or `nightshift` for a dark one. |
 | `NO_COLOR` | Set to `1` for plain status output. Redirected status output is always plain. |
 | `CARIFY_BIN` | Change the installation folder. |
-| `CARIFY_NO_PATH` | Set to `1` to leave Windows PATH untouched during installation. |
-| `CARIFY_REF` | Select a Git tag such as `v1.4.0` for an online installation. |
-| `CARIFY_URL` | Download a script from a trusted mirror. This takes precedence over `CARIFY_REF`. |
+| `CARIFY_NO_PATH` | Set to `1` to leave Windows PATH untouched when installing or removing Carify. |
+| `CARIFY_REF` | Install this release, such as `v1.4.0`, instead of the latest one. Releases before v1.2.0 have no checksum list and can’t be installed this way. A branch such as `main` installs unreleased code without a checksum. |
+| `CARIFY_URL` | Download the script from a mirror you trust, without a checksum. This takes precedence over `CARIFY_REF`. |
 
 ## Output and automation
 
