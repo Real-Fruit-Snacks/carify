@@ -120,7 +120,9 @@ try {
     $abi = 'cp' + $pyMinor.Replace('.', '')
     $wheels = Join-Path $offline 'python'
     $requirements = Join-Path $kit 'tools\requirements.txt'
-    $reqs = @([IO.File]::ReadAllLines($requirements) | ForEach-Object { ($_ -replace '#.*$', '').Trim() } | Where-Object { $_ })
+    # Each pin is followed by its hashes, one on a line. pip checks them.
+    $reqs = @([IO.File]::ReadAllLines($requirements) | ForEach-Object { ($_ -replace '#.*$', '' -replace '\\\s*$', '').Trim() } |
+            Where-Object { $_ -and $_ -notmatch '^--hash=sha256:[0-9a-f]{64}$' })
     foreach ($r in $reqs) {
         if ($r -notmatch '^[A-Za-z0-9._-]+==[A-Za-z0-9._-]+$') { throw "tools/requirements.txt: '$r' is not pinned as name==version" }
     }
