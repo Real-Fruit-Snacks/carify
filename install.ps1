@@ -52,29 +52,52 @@ param([switch]$Uninstall)
         }
     }
 
-    # A PATH value without one folder. Other entries keep their order and spelling.
+    # A PATH value without one folder. All the rest stays as it is, empty entries too. A semicolon
+    # between quotes is part of an entry.
     function Get-PathWithout([string]$Value, [string]$Folder) {
-        @($Value -split ';' | Where-Object { $_ -and $_.TrimEnd('\', '/') -ne $Folder.TrimEnd('\', '/') }) -join ';'
+        @($Value -split ';(?=(?:[^"]*"[^"]*")*[^"]*$)' | Where-Object { $_.TrimEnd('\', '/') -ne $Folder.TrimEnd('\', '/') }) -join ';'
+    }
+    # The user PATH as it is saved. .NET's GetEnvironmentVariable fills in the variables in it, and its
+    # SetEnvironmentVariable would save them like that: %JAVA_HOME%\bin becomes a fixed folder.
+    $pathKey = 'Environment'
+    function Read-UserPath {
+        $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($pathKey)
+        if (-not $key) { return '' }
+        try {
+            if ($key.GetValueNames() -notcontains 'Path') { return '' }
+            if ($key.GetValueKind('Path') -notin 'String', 'ExpandString') { throw '[x] Your user PATH is not saved as text. Left it alone.' }
+            $key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+        }
+        finally { $key.Dispose() }
+    }
+    function Write-UserPath([string]$Value) {
+        $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($pathKey)
+        try {
+            # The kind says whether Windows fills in variables, so an existing value keeps its own.
+            $kind = if ($key.GetValueNames() -contains 'Path') { $key.GetValueKind('Path') } else { 'ExpandString' }
+            if ($Value) { $key.SetValue('Path', $Value, $kind) } else { $key.DeleteValue('Path', $false) }
+        }
+        finally { $key.Dispose() }
+        # No variable has this name. The call only tells running programs that variables have changed.
+        [Environment]::SetEnvironmentVariable('CARIFY_PATH_CHANGED', [NullString]::Value, 'User')
     }
     $dest = Join-Path $bin 'carify.ps1'
     $marker = '(?m)^\$CarifyVersion = ''[0-9]+\.[0-9]+\.[0-9]+''\r?$'
     if ($Uninstall) {
-        if (-not [IO.File]::Exists($dest)) { Write-Host "[i] Carify is not installed in $bin" }
-        elseif ([IO.File]::ReadAllText($dest) -notmatch $marker) { throw "[x] $dest is not Carify. Left it alone." }
-        else {
-            [IO.File]::Delete($dest)
-            Write-Host "[ok] Removed $dest"
-        }
+        if (-not [IO.File]::Exists($dest)) { Write-Host "[i] Carify is not installed in $bin"; return }
+        if ([IO.File]::ReadAllText($dest) -notmatch $marker) { throw "[x] $dest is not Carify. Left it alone." }
+        [IO.File]::Delete($dest)
+        Write-Host "[ok] Removed $dest"
         if ($isWin -and $env:CARIFY_NO_PATH -ne '1') {
-            $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+            $userPath = Read-UserPath
             $without = Get-PathWithout $userPath $bin
-            if ($without -eq (Get-PathWithout $userPath '')) { return }
+            if ($without -ceq $userPath) { return }
             # The folder may hold your other tools, which need the entry.
             if ([IO.Directory]::Exists($bin) -and @([IO.Directory]::GetFileSystemEntries($bin)).Count) {
                 Write-Host "[i] Kept $bin on your user PATH, because it holds other files."
             }
             else {
-                [Environment]::SetEnvironmentVariable('Path', $without, 'User')
+                Write-UserPath $without
                 Write-Host "[ok] Removed $bin from your user PATH for new terminals."
             }
         }
@@ -120,10 +143,11 @@ param([switch]$Uninstall)
     Write-Host "[ok] Installed $dest"
 
     if ($isWin -and $env:CARIFY_NO_PATH -ne '1') {
-        $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-        $parts = @($userPath -split ';' | Where-Object { $_ })
-        if ($parts -notcontains $bin) {
-            [Environment]::SetEnvironmentVariable('Path', (($parts + $bin) -join ';'), 'User')
+        $userPath = Read-UserPath
+        # The folder may be there already through a variable or in quotes.
+        $filledIn = [Environment]::ExpandEnvironmentVariables($userPath).Replace('"', '')
+        if ((Get-PathWithout $filledIn $bin) -ceq $filledIn) {
+            Write-UserPath $(if ($userPath) { "$userPath;$bin" } else { $bin })
             Write-Host "[ok] Added $bin to your user PATH for new terminals."
         }
         if (($env:Path -split ';') -notcontains $bin) { $env:Path = "$env:Path;$bin" }

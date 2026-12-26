@@ -84,7 +84,7 @@ Without a matching script beside it, the installer downloads the latest release 
 - PowerShell installs `carify.ps1` in `$HOME\bin`. It adds that folder to your user PATH on Windows unless `CARIFY_NO_PATH=1`. It leaves execution policy unchanged. If policy blocks unsigned scripts, check with your administrator.
 - Bash installs `carify` in `~/.local/bin`. Add that folder to PATH if needed. The installer can print the command for your shell profile.
 - To upgrade, verify the next ZIP, extract it into a fresh folder and run the same installer with the same `CARIFY_BIN`. The installer replaces the installed script. It leaves existing videos alone. Reopen the terminal and check the version.
-- To remove Carify, run `.\install.ps1 -Uninstall` or `sh ./install.sh --uninstall`, with the same `CARIFY_BIN` if you set one. This deletes just the installed script. On Windows it also removes the folder from your user PATH if nothing else is in it. On macOS and Linux, remove the PATH line from your shell profile yourself if other tools don’t use it.
+- To remove Carify, run `.\install.ps1 -Uninstall` or `sh ./install.sh --uninstall`, with the same `CARIFY_BIN` if you set one. This deletes just the installed script. On Windows it also removes the folder from your user PATH if nothing else is in it. Your other PATH entries stay as they are. On macOS and Linux, remove the PATH line from your shell profile yourself if other tools don’t use it.
 
 ## Environment variables
 
