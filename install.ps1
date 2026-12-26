@@ -8,7 +8,7 @@
 #   .\install.ps1 -Uninstall
 # $env:CARIFY_BIN = '<dir>'   install somewhere else
 # $env:CARIFY_NO_PATH = '1'  keep the user PATH as it is
-# $env:CARIFY_REF = 'v1.4.0'  install that release instead of the latest (v1.2.0 or newer)
+# $env:CARIFY_REF = 'v1.5.0'  install that release instead of the latest (v1.2.0 or newer)
 # $env:CARIFY_REF = 'main'    install unreleased code, which has no checksum to check
 # $env:CARIFY_URL = '<url>'   download the script from a mirror you trust, without a checksum
 param([switch]$Uninstall)

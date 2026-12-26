@@ -24,7 +24,7 @@ pwsh tools/build-dev-kit.ps1
 Builds from HEAD into dist\.
 
 .EXAMPLE
-pwsh tools/build-dev-kit.ps1 -Ref v1.4.0 -OutDir C:\kits -Python C:\Python313\python.exe
+pwsh tools/build-dev-kit.ps1 -Ref v1.5.0 -OutDir C:\kits -Python C:\Python313\python.exe
 #>
 [CmdletBinding()]
 param(
