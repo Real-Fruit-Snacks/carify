@@ -548,7 +548,7 @@ printf '# one more line\n' | tee -a releases/download/v9.9.7/carify >> releases/
 rm releases/download/v9.9.6/SHA256SUMS.txt
 sed -i.bak 's/  carify/  other-carify/' releases/download/v9.9.5/SHA256SUMS.txt
 cat > server.py <<'PY'
-import http.server, threading
+import http.server, socketserver, threading
 LATEST = "/releases/latest/download/"
 class Releases(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
@@ -562,15 +562,19 @@ class Releases(http.server.SimpleHTTPRequestHandler):
         else:
             super().do_GET()
     def log_message(self, *args): pass
-server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Releases)
-with open("port.new", "w") as fh: fh.write(str(server.server_port))
+# Not http.server's own class: it looks up the name of 127.0.0.1, which can take a Mac longer than the wait below.
+class Server(socketserver.ThreadingTCPServer):
+    daemon_threads = True
+server = Server(("127.0.0.1", 0), Releases)
+with open("port.new", "w") as fh: fh.write(str(server.server_address[1]))
 __import__("os").replace("port.new", "port.txt")
 timer = threading.Timer(600, server.shutdown); timer.daemon = True; timer.start()
 server.serve_forever()
 PY
 "${py[@]}" server.py >/dev/null 2>&1 &
 server=$!
-for _ in $(seq 100); do [[ -s port.txt ]] && break; sleep 0.1; done
+for _ in $(seq 300); do [[ -s port.txt ]] && break; sleep 0.1; done
+[[ -s port.txt ]] || echo "the stand-in for GitHub did not start: the installer checks fail" >&2
 port=$(cat port.txt)
 mkdir -p online
 for name in install.sh install.ps1; do
