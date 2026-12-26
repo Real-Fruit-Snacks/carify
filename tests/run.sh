@@ -97,19 +97,20 @@ gen() {  # gen <out> <ffmpeg output options...>
 # within_level <file> <level>: the file is labelled with that level, and its frames and frame rate are
 # within what H.264 table A-1 gives it (16x16 blocks per frame and per second)
 within_level() {
-    local w h label rate frame_max second_max blocks
+    local w h size label rate frame_max second_max blocks
     case "$2" in
         41) frame_max=8192 second_max=245760 ;;
         51) frame_max=36864 second_max=983040 ;;
         *) return 1 ;;
     esac
     w=$(f "$1" v:0 width) h=$(f "$1" v:0 height) label=$(f "$1" v:0 level) rate=$(f "$1" v:0 avg_frame_rate)
+    size="${w}x$h"
     if [[ "$w,$h,$label,$rate" =~ ^[0-9]+,[0-9]+,[0-9]+,[1-9][0-9]*/[1-9][0-9]*$ ]]; then
-        blocks=$(( (w + 15) / 16 * ((h + 15) / 16) ))
+        w=$(( (w + 15) / 16 )) h=$(( (h + 15) / 16 )) blocks=$(( w * h ))
         (( label == $2 && blocks > 0 && blocks <= frame_max && blocks * ${rate%/*} <= second_max * ${rate#*/} \
             && ${rate%/*} <= 172 * ${rate#*/} )) && return
     fi
-    echo "      $1: ${w}x$h, level $label, $rate frames per second"
+    echo "      $1: $size, level $label, $rate frames per second"
     return 1
 }
 
