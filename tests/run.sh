@@ -298,6 +298,18 @@ check "broken input: non-zero exit"          test $? -ne 0
 check "broken input: no output left"         test ! -e broken-car.mp4
 parts=(.*.part)
 check "broken input: no temp file left"      test ! -e "${parts[0]}"
+# A recording that stops halfway: ffmpeg says so and converts what is there. PowerShell takes those
+# messages for errors when the caller redirects them, which must not end the conversion.
+ffmpeg -hide_banner -loglevel error -nostdin -y -i ok.mp4 -c:v copy -c:a ac3 whole.mkv
+head -c $(( $(wc -c < whole.mkv) * 6 / 10 )) whole.mkv > cut.mkv
+if [[ "$target" == bash ]]; then run --no-usb cut.mkv 2> cut.log
+else
+    ps1="$root/carify.ps1"; [[ -z "$windows" ]] || ps1=$(cygpath -w "$ps1")
+    "$target" -NoProfile -ExecutionPolicy Bypass -Command "& '$ps1' cut.mkv -NoUsb 2> cut.log; exit \$LASTEXITCODE" 2>/dev/null
+fi
+check "cut-off input: status 0"              test $? -eq 0
+check "cut-off input: ffmpeg's message kept" test -s cut.log
+check "cut-off input: converted"             test "$(f cut-car.mp4 v:0 codec_name)" = h264
 # An output path that is a folder: refused before converting, with or without --force
 mkdir -p folder-out.mp4
 log=$(CARIFY_USB_DIR=usb run --force ok.mp4 folder-out.mp4 2>&1); rc=$?

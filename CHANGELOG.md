@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+Changed
+- `carify.ps1` stops with a message at any unexpected error. PowerShell used to go on with the next step after some of them.
+
 ## v1.5.0
 
 Fixed
