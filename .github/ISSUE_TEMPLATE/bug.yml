@@ -16,7 +16,7 @@ body:
     id: versions
     attributes:
       label: Operating system, shell, Carify and FFmpeg versions
-      placeholder: Windows 11, PowerShell 7, Carify 1.4.0, FFmpeg 9
+      placeholder: Windows 11, PowerShell 7, Carify 1.5.0, FFmpeg 9
     validations:
       required: true
   - type: textarea

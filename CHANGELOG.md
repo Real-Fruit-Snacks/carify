@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.5.0
 
 Fixed
 - Video faster than H.264 level 4.1 allows, such as 120 fps at 720p, was written at full speed with a level 4.1 label. It now keeps every second or third frame, so 120 fps becomes 60. Files that carry the label but exceed the level are converted instead of copied.
