@@ -13,7 +13,7 @@ Prepare MP4 videos for Uconnect USB playback
 
 ## Get started
 
-Install [FFmpeg and ffprobe](https://ffmpeg.org/download.html). Download the [offline ZIP](https://github.com/Real-Fruit-Snacks/carify/releases/download/v1.5.0/carify-1.5.0-offline.zip), check its [SHA-256](https://github.com/Real-Fruit-Snacks/carify/releases/download/v1.5.0/SHA256SUMS.txt) and extract it.
+Install [FFmpeg and ffprobe](https://ffmpeg.org/download.html). Download the [offline ZIP](https://github.com/Real-Fruit-Snacks/carify/releases/download/v1.5.1/carify-1.5.1-offline.zip), check its [SHA-256](https://github.com/Real-Fruit-Snacks/carify/releases/download/v1.5.1/SHA256SUMS.txt) and extract it.
 
 Open a terminal in the extracted folder. Replace `movie.mkv` with your video’s path.
 

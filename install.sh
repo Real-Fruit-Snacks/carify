@@ -6,7 +6,7 @@
 # To remove carify again:
 #   sh ./install.sh --uninstall
 # CARIFY_BIN=<dir>   install somewhere else
-# CARIFY_REF=v1.5.0  install that release instead of the latest (v1.2.0 or newer)
+# CARIFY_REF=v1.5.1  install that release instead of the latest (v1.2.0 or newer)
 # CARIFY_REF=main    install unreleased code, which has no checksum to check
 # CARIFY_URL=<url>   download the script from a mirror you trust, without a checksum
 set -eu
