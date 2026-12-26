@@ -298,6 +298,19 @@ check "broken input: non-zero exit"          test $? -ne 0
 check "broken input: no output left"         test ! -e broken-car.mp4
 parts=(.*.part)
 check "broken input: no temp file left"      test ! -e "${parts[0]}"
+# An ffmpeg or ffprobe that can't start, such as a damaged download: a file that is no program
+ext=; [[ -z "$windows" ]] || ext=.exe
+for tool in ffmpeg ffprobe; do
+    mkdir -p "no-$tool"
+    printf 'no\0program\n' > "no-$tool/$tool$ext"
+    chmod +x "no-$tool/$tool$ext"
+    log=$(PATH="$PWD/no-$tool:$PATH" run --no-usb ok.mp4 "no-$tool.mp4" 2>&1); rc=$?
+    check "$tool can't start: status 1"        test $rc -eq 1
+    check "$tool can't start: the error names it" grep -q "^\[x\] Error  *$tool " <<< "$log"
+    check "$tool can't start: nothing reported as saved" not grep -qF '[ok] Saved' <<< "$log"
+    check "$tool can't start: no output left"  test ! -e "no-$tool.mp4"
+    check "$tool can't start: no temp file left" no_temp "no-$tool.mp4"
+done
 # A recording that stops halfway: ffmpeg says so and converts what is there. PowerShell takes those
 # messages for errors when the caller redirects them, which must not end the conversion.
 ffmpeg -hide_banner -loglevel error -nostdin -y -i ok.mp4 -c:v copy -c:a ac3 whole.mkv

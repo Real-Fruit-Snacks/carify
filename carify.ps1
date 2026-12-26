@@ -204,9 +204,13 @@ if ([IO.File]::Exists($Out) -and -not $Force) {
 function Get-StreamInfo([string]$Select) {
     # Windows PowerShell takes a program's message for an error of the script's own when the output is redirected.
     $ErrorActionPreference = 'Continue'
-    $lines = & ffprobe -v error -select_streams $Select `
-        -show_entries 'stream=codec_name,pix_fmt,profile,level,width,height,color_transfer,avg_frame_rate,r_frame_rate,channels,sample_rate' `
-        -of 'default=noprint_wrappers=1' "file:$In" 2>$null
+    try {
+        $lines = & ffprobe -v error -select_streams $Select `
+            -show_entries 'stream=codec_name,pix_fmt,profile,level,width,height,color_transfer,avg_frame_rate,r_frame_rate,channels,sample_rate' `
+            -of 'default=noprint_wrappers=1' "file:$In" 2>$null
+    }
+    # PowerShell 7 gives a reason of its own here that has nothing to do with the program.
+    catch { Exit-Carify "ffprobe could not start: $((Get-Command ffprobe).Source)" }
     if ($LASTEXITCODE -ne 0) { Exit-Carify "ffprobe could not read $In" }
     $info = @{}
     foreach ($line in @($lines)) {
@@ -347,7 +351,7 @@ catch { Exit-Carify "could not reserve a temporary file in ${outDir}: $(Get-Reas
 try {
     # As in Get-StreamInfo: a warning from ffmpeg must not end the conversion. Its exit code decides.
     $ErrorActionPreference = 'Continue'
-    & ffmpeg @ffArgs
+    try { & ffmpeg @ffArgs } catch { Exit-Carify "ffmpeg could not start: $(Get-Reason $_)" }
     $ErrorActionPreference = 'Stop'
     if ($LASTEXITCODE -ne 0) { Exit-Carify "ffmpeg failed (exit $LASTEXITCODE)" }
     try { Save-StagedFile $tmp $Out $Force.IsPresent }
