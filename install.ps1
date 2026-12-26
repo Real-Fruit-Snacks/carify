@@ -44,9 +44,11 @@ param([switch]$Uninstall)
         }
         'Undefined'
     }
-    # Report the policy of future shells without changing any scope.
+    # Report the policy of future shells without changing any scope. Carify is installed by now, so a
+    # policy that can't be read must not end the installer with an error. Windows PowerShell can't read
+    # it when PowerShell 7 started it through another program, such as Git Bash.
     function Show-ScriptPolicy {
-        $policy = Get-SavedExecutionPolicy
+        try { $policy = Get-SavedExecutionPolicy } catch { return }
         if ($policy -in 'AllSigned', 'Restricted', 'Undefined') {
             Write-Host "[!] Execution policy $policy may block unsigned scripts. Check with your administrator."
         }

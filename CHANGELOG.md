@@ -8,6 +8,7 @@ Fixed
 - Encodes stay under the data rate of their level, 62.5 Mb/s at 4.1. Very noisy video could exceed it.
 - Audio above 48 kHz is converted to 48 kHz. AAC at 96 kHz used to be copied.
 - `install.ps1` adds its folder to your user PATH and leaves the rest as it was. It used to replace variables such as `%JAVA_HOME%` in the other entries with their current values.
+- `install.ps1` no longer ends with an error after installing when Windows PowerShell can't read the execution policy. That happened when PowerShell 7 started it through another program, such as Git Bash.
 
 Changed
 - The installers download the latest release instead of the newest code on `main`, and compare it with the release's `SHA256SUMS.txt`. If it doesn't match, nothing is installed. `CARIFY_REF=main` still installs unreleased code, without a checksum.

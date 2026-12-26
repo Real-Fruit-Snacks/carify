@@ -741,12 +741,16 @@ foreach ($fake in @(@{}, @{MachinePolicy='AllSigned';CurrentUser='RemoteSigned'}
     Get-SavedExecutionPolicy
     Show-ScriptPolicy
 }
+function Get-ExecutionPolicy { throw 'no such module' }
+Show-ScriptPolicy
+'[after an unreadable policy]'
 PS
     log=$("$target" -NoProfile -File policy.ps1 "$root/install.ps1" | tr -d '\r')
     check "install.ps1: saved scope order" test "$(grep -v '^\[' <<< "$log")" = "$(printf 'Undefined\nAllSigned\nRestricted\nRemoteSigned')"
     for policy in Undefined AllSigned Restricted; do
         check "install.ps1: warns about $policy" grep -qF "[!] Execution policy $policy" <<< "$log"
     done
+    check "install.ps1: a policy that can't be read stops nothing" grep -qxF '[after an unreadable policy]' <<< "$log"
     check "install.ps1: no warning for RemoteSigned" not grep -qF "[!] Execution policy RemoteSigned" <<< "$log"
 fi
 
