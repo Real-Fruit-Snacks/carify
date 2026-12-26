@@ -278,6 +278,7 @@ trap 'exit 129' HUP
 if ! "${cmd[@]}"; then
     die "ffmpeg failed"
 fi
+[[ -s "$tmp" ]] || die "ffmpeg wrote no video"
 # Checked again: another run may have written it while this one converted.
 if [[ -e "$out" && $force -eq 0 ]]; then
     die "output already exists: $out (another carify wrote it while this one converted)"
