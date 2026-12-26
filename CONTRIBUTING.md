@@ -54,6 +54,6 @@ Visit the loopback address printed by the server. Check both themes on a phone a
 
 ## Release checks
 
-Match the version in both scripts, the changelog, the download URLs and the website. The release workflow prepares a candidate after the offline checks pass. Verify the exact commit, compare all six SHA-256 digests and test the extracted ZIP before tagging and publishing from the owner account. Publishing is separate from packaging.
+Match the version in both scripts, the changelog, the download URLs and the website. The changelog heading carries the date too: `## v1.6.0 — 2027-01-31`. The release workflow prepares a candidate after the offline checks pass. Verify the exact commit, compare all six SHA-256 digests and test the extracted ZIP before tagging and publishing from the owner account. Publishing is separate from packaging.
 
 After publishing, run the **attest release** workflow with the new tag. It checks the published files against `SHA256SUMS.txt` and attests them. Confirm with `gh attestation verify carify-X.Y.Z-offline.zip --repo Real-Fruit-Snacks/carify`.

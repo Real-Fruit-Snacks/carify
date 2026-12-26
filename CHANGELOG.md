@@ -5,7 +5,7 @@
 Changed
 - `carify.ps1` stops with a message at any unexpected error. PowerShell used to go on with the next step after some of them.
 
-## v1.5.0
+## v1.5.0 — 2026-12-25
 
 Fixed
 - Video faster than H.264 level 4.1 allows, such as 120 fps at 720p, was written at full speed with a level 4.1 label. It now keeps every second or third frame, so 120 fps becomes 60. Files that carry the label but exceed the level are converted instead of copied.
@@ -22,7 +22,7 @@ Changed
 Added
 - `sh ./install.sh --uninstall` and `.\install.ps1 -Uninstall` remove the installed script. On Windows the folder also leaves your user PATH if nothing else is in it. If Carify isn't in the folder, nothing changes.
 
-## v1.4.0
+## v1.4.0 — 2026-12-14
 
 - Preserve the source if a USB copy points back to it, including through a hard link. Keep the local MP4 when the USB step fails.
 - Stage USB copies beside the destination and compare byte counts before replacing a previous file. Failed transfers leave the previous copy in place.
@@ -32,7 +32,7 @@ Added
 - Report Windows execution policy restrictions without changing the policy. Set `CARIFY_NO_PATH=1` to keep PATH unchanged.
 - Add the command builder, four conversion examples, updated artwork, a dedicated car icon and the usage guide in the offline ZIP.
 
-## v1.3.0
+## v1.3.0 — 2026-11-24
 
 Added
 - `--dry-run` / `-DryRun`: probe the file and print the plan and the exact ffmpeg command, one argument per line, without converting, writing a file or copying to the stick. A missing input or an existing output without `--force` still fails as in a normal run.
@@ -62,7 +62,7 @@ Docs
 - The README cluster's ghost needles, where the input was, are drawn at .8 opacity instead of .5, so they can be seen on both themes.
 - Project page: the cluster is on the first screen at every width, and the four recorded files are a switch strip along the cluster's plate.
 
-## v1.2.0
+## v1.2.0 — 2026-11-05
 
 `carify` and `carify.ps1` are unchanged apart from the version number. This release adds downloads for a machine with no network.
 
@@ -80,7 +80,7 @@ Tests
 Docs
 - The runs the README and the project page replay are recorded again with carify 1.2.0, so their timings changed: road-trip.mkv took 6.6 s this time, against 7.5 s.
 
-## v1.1.2
+## v1.1.2 — 2026-11-05
 
 `carify`, `carify.ps1` and the installers are unchanged apart from the version number. This release is the new README and project page.
 
@@ -88,7 +88,7 @@ Docs
 - New README and project page: an instrument cluster replays four real carify runs, with the head unit's limits as redlines. The runs are recorded in CI from generated test clips, so every timing, size and output line shown is one carify printed. The old cover's example timings and sizes were not from a real run.
 - CI: the `art` job records the runs again on every push, fails if carify's output changes, and redraws the README cluster; a `links` workflow checks the links monthly.
 
-## v1.1.1
+## v1.1.1 — 2026-10-27
 
 The `v1.1.0` tag was made before these fixes landed, so its scripts still have the bugs below. Use this release instead.
 
@@ -99,7 +99,7 @@ Fixed
 Tests
 - `tests/run.sh` passes on Windows (ffprobe's CRLF output) and with newer ffmpeg (the HDR fixture sets its colour flags in the HEVC stream too).
 
-## v1.1.0
+## v1.1.0 — 2026-10-26
 
 Added
 - `--max-height` / `-MaxHeight` (default 720) replaces editing the 1280 limit in the script.
@@ -128,6 +128,6 @@ Fixed
 - PowerShell: error messages go to stderr. `Get-Volume` replaced with CIM on Windows and the same mount paths as bash on Linux/macOS, so `carify.ps1` also runs under PowerShell 7 there.
 - PowerShell: on a FAT32 MOVIES drive, a file over 4 GB is refused before copying instead of failing part-way.
 
-## v1.0.0
+## v1.0.0 — 2026-10-19
 
 First release: `carify` (bash) and `carify.ps1` (PowerShell).
