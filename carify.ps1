@@ -49,6 +49,11 @@ param(
     [Parameter(ParameterSetName = 'Version', Mandatory = $true)][switch]$Version
 )
 
+# Stop at the first thing that goes wrong, a misspelled name included, instead of carrying on without it.
+Set-StrictMode -Version 3.0
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false   # programs report through their exit code, checked after each
+
 $CarifyVersion = '1.5.0'
 if ($Version) { Write-Output "carify $CarifyVersion"; exit 0 }
 
@@ -70,6 +75,7 @@ function Write-Status([string]$Label, [string]$Text, [string]$Kind = 'info') {
 }
 function Exit-Carify([string]$Text, [int]$Code = 1) { Write-Status 'Error' $Text 'err'; exit $Code }
 function Get-Reason($Err) { $Err.Exception.GetBaseException().Message }
+trap { Exit-Carify (Get-Reason $_) }
 
 # --- arguments -------------------------------------------------------------
 if ($Help) {
@@ -196,6 +202,8 @@ if ([IO.File]::Exists($Out) -and -not $Force) {
 # V (capital) skips cover art stored as a video stream. file: stops ffmpeg
 # treating a name with colons as a protocol.
 function Get-StreamInfo([string]$Select) {
+    # Windows PowerShell takes a program's message for an error of the script's own when the output is redirected.
+    $ErrorActionPreference = 'Continue'
     $lines = & ffprobe -v error -select_streams $Select `
         -show_entries 'stream=codec_name,pix_fmt,profile,level,width,height,color_transfer,avg_frame_rate,r_frame_rate,channels,sample_rate' `
         -of 'default=noprint_wrappers=1' "file:$In" 2>$null
@@ -337,7 +345,10 @@ if ($DryRun) { Write-Output (@('ffmpeg') + $ffArgs); exit 0 }
 try { [IO.File]::Open($tmp, [IO.FileMode]::CreateNew).Dispose() }
 catch { Exit-Carify "could not reserve a temporary file in ${outDir}: $(Get-Reason $_)" }
 try {
+    # As in Get-StreamInfo: a warning from ffmpeg must not end the conversion. Its exit code decides.
+    $ErrorActionPreference = 'Continue'
     & ffmpeg @ffArgs
+    $ErrorActionPreference = 'Stop'
     if ($LASTEXITCODE -ne 0) { Exit-Carify "ffmpeg failed (exit $LASTEXITCODE)" }
     try { Save-StagedFile $tmp $Out $Force.IsPresent }
     catch {
