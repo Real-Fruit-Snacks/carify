@@ -354,6 +354,7 @@ try {
     try { & ffmpeg @ffArgs } catch { Exit-Carify "ffmpeg could not start: $(Get-Reason $_)" }
     $ErrorActionPreference = 'Stop'
     if ($LASTEXITCODE -ne 0) { Exit-Carify "ffmpeg failed (exit $LASTEXITCODE)" }
+    if (-not [IO.File]::Exists($tmp) -or [IO.FileInfo]::new($tmp).Length -eq 0) { Exit-Carify 'ffmpeg wrote no video' }
     try { Save-StagedFile $tmp $Out $Force.IsPresent }
     catch {
         if (-not $Force -and [IO.File]::Exists($Out)) {

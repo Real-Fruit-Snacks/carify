@@ -311,6 +311,18 @@ for tool in ffmpeg ffprobe; do
     check "$tool can't start: no output left"  test ! -e "no-$tool.mp4"
     check "$tool can't start: no temp file left" no_temp "no-$tool.mp4"
 done
+# An ffmpeg that reports success and writes nothing, such as a wrapper that lost its program
+mkdir -p idle-ffmpeg
+printf '#!/bin/sh\nexit 0\n' > idle-ffmpeg/ffmpeg
+chmod +x idle-ffmpeg/ffmpeg
+if [[ -n "$windows" && "$target" != bash ]]; then printf '@exit /b 0\r\n' > idle-ffmpeg/ffmpeg.cmd; rm idle-ffmpeg/ffmpeg; fi
+printf 'an older conversion' > idle.mp4
+log=$(PATH="$PWD/idle-ffmpeg:$PATH" run --no-usb --force ok.mp4 idle.mp4 2>&1); rc=$?
+check "ffmpeg writes nothing: status 1"      test $rc -eq 1
+check "ffmpeg writes nothing: the error names it" grep -q '^\[x\] Error  *ffmpeg ' <<< "$log"
+check "ffmpeg writes nothing: nothing reported as saved" not grep -qF '[ok] Saved' <<< "$log"
+check "ffmpeg writes nothing: older output kept" test "$(cat idle.mp4)" = 'an older conversion'
+check "ffmpeg writes nothing: no temp file left" no_temp idle.mp4
 # A recording that stops halfway: ffmpeg says so and converts what is there. PowerShell takes those
 # messages for errors when the caller redirects them, which must not end the conversion.
 ffmpeg -hide_banner -loglevel error -nostdin -y -i ok.mp4 -c:v copy -c:a ac3 whole.mkv

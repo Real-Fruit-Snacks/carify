@@ -3,7 +3,7 @@
 ## Unreleased
 
 Fixed
-- `carify.ps1` fails and says so when ffmpeg can't start. It used to report the file as saved without writing one.
+- Carify fails and says so when ffmpeg writes nothing, and keeps the older output. It used to put an empty file in its place. In `carify.ps1` the same goes for an ffmpeg that can't start.
 
 Changed
 - `carify.ps1` stops with a message at any unexpected error. PowerShell used to go on with the next step after some of them.
