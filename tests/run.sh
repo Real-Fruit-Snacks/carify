@@ -616,7 +616,101 @@ $fn = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefin
 Get-PathWithout 'C:\one;c:\Users\me\BIN\;%USERPROFILE%\two;C:\Users\me\bin2;' 'C:\Users\me\bin'
 PS
     check "install.ps1 -Uninstall: takes one folder off PATH" test \
-        "$("$target" -NoProfile -ExecutionPolicy Bypass -File path-entry.ps1 "$root/install.ps1" | tr -d '\r')" = 'C:\one;%USERPROFILE%\two;C:\Users\me\bin2'
+        "$("$target" -NoProfile -ExecutionPolicy Bypass -File path-entry.ps1 "$root/install.ps1" | tr -d '\r')" = 'C:\one;%USERPROFILE%\two;C:\Users\me\bin2;'
+fi
+
+# The user PATH in the registry. This runs a copy of the installer that has a key of its own in place of
+# HKCU\Environment and doesn't announce the change. A copy that still names the real one is not run.
+if [[ "$target" != bash && -n "$windows" ]]; then
+    test_key="Software\\carify-test-$$"
+    mkdir -p own-path
+    cp "$root/carify.ps1" own-path/
+    sed -e "s/^\( *.pathKey = \)'Environment'/\1'${test_key//\\/\\\\}'/" \
+        -e "s/\[Environment\]::SetEnvironmentVariable('CARIFY_PATH_CHANGED'.*/Write-Host '(announced)'/" "$root/install.ps1" > own-path/install.ps1
+    if grep -qE "'Environment'|\[Environment\]::[GS]etEnvironmentVariable" own-path/install.ps1 || [[ $(grep -cF "$test_key" own-path/install.ps1) != 1 ]]; then
+        check "install.ps1: its PATH code can run on a test key" false
+    else
+        cat > user-path.ps1 <<'PS'
+param([string]$Key)
+$ErrorActionPreference = 'Stop'
+Remove-Item Env:CARIFY_NO_PATH, Env:CARIFY_URL, Env:CARIFY_REF -ErrorAction SilentlyContinue
+$here = (Get-Location).ProviderPath
+$bin = $env:CARIFY_BIN = Join-Path $here 'own bin'
+$env:CARIFY_TEST_ROOT = $here
+$user = [Microsoft.Win32.Registry]::CurrentUser
+function Save($Value, $Kind) {
+    $user.DeleteSubKeyTree($Key, $false)
+    $k = $user.CreateSubKey($Key)
+    if ($null -ne $Value) { $k.SetValue('Path', $Value, $Kind) }
+    $k.Close()
+}
+function Get-Saved {
+    $k = $user.OpenSubKey($Key)
+    if ($k.GetValueNames() -contains 'Path') { "$($k.GetValueKind('Path')) $($k.GetValue('Path', $null, 'DoNotExpandEnvironmentNames') -join '|')" } else { 'no value' }
+    $k.Close()
+}
+function Invoke-Installer([switch]$Uninstall) {
+    $script:log = try { & ./own-path/install.ps1 -Uninstall:$Uninstall 6>&1 | Out-String } catch { "stopped: $_" }
+}
+function Check($Name, $Want, $Announced) {
+    $got = Get-Saved
+    $times = [regex]::Matches($script:log, '\(announced\)').Count
+    if ($got -ceq $Want -and $times -eq $Announced) { "ok $Name" } else { "FAIL $Name (announced $times times, saved: $got)" }
+}
+try {
+    $mixed = '%JAVA_HOME%\bin;C:\one;;"C:\with;semicolon";%NOT_SET%\x;C:\Two\;'
+    $long = (1..200 | ForEach-Object { "%USERPROFILE%\folder $_" }) -join ';'
+    foreach ($case in @(
+        @('%VAR% entries, empty ones and quotes', $mixed, 'ExpandString'),
+        @('a value of the plain kind', $mixed, 'String'),
+        @("$($long.Length) characters", $long, 'ExpandString'),
+        @('no value yet', $null, 'ExpandString'))) {
+        $name, $value, $kind = $case
+        Save $value $kind
+        $before = Get-Saved
+        Invoke-Installer
+        Check "install: adds its folder at the end: $name" $(if ($value) { "$before;$bin" } else { "$kind $bin" }) 1
+        Invoke-Installer
+        Check "install again: changes nothing: $name" $(if ($value) { "$before;$bin" } else { "$kind $bin" }) 0
+        Invoke-Installer -Uninstall
+        Check "-Uninstall: leaves what was there before: $name" $before 1
+    }
+    Save "$bin;C:\one;;C:\two" 'ExpandString'
+    Invoke-Installer
+    Invoke-Installer -Uninstall
+    Check '-Uninstall: takes the first entry off' 'ExpandString C:\one;;C:\two' 1
+
+    # Entries that lead to the same folder, but that Carify never writes like that.
+    foreach ($same in '%CARIFY_TEST_ROOT%\own bin', "`"$bin`"") {
+        Save "C:\one;$same;C:\two" 'ExpandString'
+        Invoke-Installer
+        Check "install: sees that the folder is on PATH as $($same.Replace($here, '...'))" "ExpandString C:\one;$same;C:\two" 0
+        Invoke-Installer -Uninstall
+        Check "-Uninstall: leaves $($same.Replace($here, '...')) alone" "ExpandString C:\one;$same;C:\two" 0
+    }
+
+    Save "C:\one;$bin" 'ExpandString'
+    Invoke-Installer -Uninstall
+    Check '-Uninstall: not installed: leaves PATH alone' "ExpandString C:\one;$bin" 0
+    if ($log -match 'not installed') { 'ok -Uninstall: not installed: says so' } else { "FAIL -Uninstall: not installed: says so ($log)" }
+
+    Invoke-Installer
+    [IO.File]::WriteAllText((Join-Path $bin 'other-tool'), 'x')
+    Invoke-Installer -Uninstall
+    Check '-Uninstall: other files in the folder: keeps the entry' "ExpandString C:\one;$bin" 0
+
+    Save ([string[]]('C:\one', 'C:\two')) 'MultiString'
+    Invoke-Installer
+    Check 'install: leaves a value that is not text alone' 'MultiString C:\one|C:\two' 0
+}
+finally { $user.DeleteSubKeyTree($Key, $false) }
+'all ran'
+PS
+        while IFS= read -r line; do
+            [[ "$line" == "all ran" ]] || check "install.ps1 PATH: ${line#* }" test "${line%% *}" = ok
+        done < <("$target" -NoProfile -ExecutionPolicy Bypass -File user-path.ps1 "$test_key" 2>&1 | tr -d '\r' | tee user-path.log)
+        check "install.ps1 PATH: all cases ran" grep -qx 'all ran' user-path.log
+    fi
 fi
 
 # Replay several saved policies with an in-memory provider. The installer is

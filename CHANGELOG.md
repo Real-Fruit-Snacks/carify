@@ -7,13 +7,14 @@ Fixed
 - With a raised height limit, frames too large for level 4.1 were labeled 4.1 as well. They now get the first level that fits them, and a warning that many head units stop at 4.1.
 - Encodes stay under the data rate of their level, 62.5 Mb/s at 4.1. Very noisy video could exceed it.
 - Audio above 48 kHz is converted to 48 kHz. AAC at 96 kHz used to be copied.
+- `install.ps1` adds its folder to your user PATH and leaves the rest as it was. It used to replace variables such as `%JAVA_HOME%` in the other entries with their current values.
 
 Changed
 - The installers download the latest release instead of the newest code on `main`, and compare it with the release's `SHA256SUMS.txt`. If it doesn't match, nothing is installed. `CARIFY_REF=main` still installs unreleased code, without a checksum.
 - The project page downloads one background image, for the theme in use, as WebP instead of PNG. A first visit is about 1.3 MB smaller.
 
 Added
-- `sh ./install.sh --uninstall` and `.\install.ps1 -Uninstall` remove the installed script. On Windows the folder also leaves your user PATH if nothing else is in it.
+- `sh ./install.sh --uninstall` and `.\install.ps1 -Uninstall` remove the installed script. On Windows the folder also leaves your user PATH if nothing else is in it. If Carify isn't in the folder, nothing changes.
 
 ## v1.4.0
 
