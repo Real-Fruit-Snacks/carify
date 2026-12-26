@@ -1,10 +1,10 @@
 name: Request a private contact
 description: Ask the maintainer how to get in touch privately
-title: Request for a private reporting channel
+title: Private contact request
 body:
   - type: markdown
     attributes:
-      value: This issue is public. Leave the title as written and keep all technical details, filenames, logs and attachments private.
+      value: Anyone can read this request. Leave the title as written and keep technical details, filenames, logs and attachments private.
   - type: checkboxes
     id: request
     attributes:

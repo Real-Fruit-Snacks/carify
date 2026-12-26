@@ -1,18 +1,30 @@
 name: Feature request
-description: Propose an improvement to conversion, USB copying or the command builder
+description: Suggest an improvement to a task or workflow
 labels: ["enhancement"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe one task per request. Anyone can read a public issue. Use fictional names and sample data.
+        Keep account details, passwords, keys and recovery phrases private.
   - type: textarea
     id: problem
     attributes:
-      label: Problem to solve
-      description: Which video, drive or setup are you trying to use? Omit private paths and recordings.
+      label: What are you trying to do?
+      description: Explain where you get stuck or which step you have to repeat. Name the video format, drive or setup you use, without private paths or recordings.
+      placeholder: I often need to export several files with the same settings.
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Proposed behavior
-      description: Describe the command or control you would use and what you expect to see.
+      label: What would a good result look like?
+      description: Give an example of the change you would like to see.
+      placeholder: I could select the files, choose the format once and save each copy locally.
     validations:
       required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: How do you handle this today?
+      description: Mention any workaround or constraint that would help us understand your use case.
