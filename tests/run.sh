@@ -305,10 +305,13 @@ head -c $(( $(wc -c < whole.mkv) * 6 / 10 )) whole.mkv > cut.mkv
 if [[ "$target" == bash ]]; then run --no-usb cut.mkv 2> cut.log
 else
     ps1="$root/carify.ps1"; [[ -z "$windows" ]] || ps1=$(cygpath -w "$ps1")
-    "$target" -NoProfile -ExecutionPolicy Bypass -Command "& '$ps1' cut.mkv -NoUsb 2> cut.log; exit \$LASTEXITCODE" 2>/dev/null
+    # shellcheck disable=SC2016  # PowerShell expands them
+    CARIFY_PS1="$ps1" "$target" -NoProfile -ExecutionPolicy Bypass \
+        -Command '& $env:CARIFY_PS1 cut.mkv -NoUsb 2> cut.log; exit $LASTEXITCODE' 2>/dev/null
 fi
 check "cut-off input: status 0"              test $? -eq 0
-check "cut-off input: ffmpeg's message kept" test -s cut.log
+# ffmpeg begins the line with the part that speaks. Windows PowerShell writes the file as UTF-16.
+check "cut-off input: ffmpeg's message kept" grep -q 'matroska' <<< "$(tr -d '\0' < cut.log)"
 check "cut-off input: converted"             test "$(f cut-car.mp4 v:0 codec_name)" = h264
 # An output path that is a folder: refused before converting, with or without --force
 mkdir -p folder-out.mp4
