@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+Fixed
+- `carify.ps1` fails and says so when ffmpeg can't start. It used to report the file as saved without writing one.
+
 Changed
 - `carify.ps1` stops with a message at any unexpected error. PowerShell used to go on with the next step after some of them.
 
