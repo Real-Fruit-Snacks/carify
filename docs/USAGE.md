@@ -11,22 +11,22 @@ Select **Windows** or **macOS / Linux** and enter a file name or full path witho
 ## Prepare your computer
 
 1. Install [FFmpeg](https://ffmpeg.org/download.html) with `ffprobe`, the libx264 video encoder and the AAC audio encoder. Put both programs on your PATH. On Windows you can install `Gyan.FFmpeg` with WinGet. On macOS use `brew install ffmpeg`. On Debian or Ubuntu use `sudo apt install ffmpeg`.
-2. Download `carify-1.5.0-offline.zip` and `SHA256SUMS.txt` from the [release](https://github.com/Real-Fruit-Snacks/carify/releases/tag/v1.5.0). The ZIP contains the scripts, both installers and this guide. Install FFmpeg separately before going offline.
+2. Download `carify-1.5.1-offline.zip` and `SHA256SUMS.txt` from the [release](https://github.com/Real-Fruit-Snacks/carify/releases/tag/v1.5.1). The ZIP contains the scripts, both installers and this guide. Install FFmpeg separately before going offline.
 3. Compare the ZIP’s SHA-256 with the matching line in the checksum file. Extract it into a new folder and open a terminal there.
 
 **Windows PowerShell 5.1 or PowerShell 7**
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\carify-1.5.0-offline.zip
+Get-FileHash -Algorithm SHA256 .\carify-1.5.1-offline.zip
 ```
 
 **macOS or Linux**
 
 ```bash
-shasum -a 256 carify-1.5.0-offline.zip
+shasum -a 256 carify-1.5.1-offline.zip
 ```
 
-If your Linux system supplies `sha256sum` instead, use `sha256sum carify-1.5.0-offline.zip`. Stop if the digest differs.
+If your Linux system supplies `sha256sum` instead, use `sha256sum carify-1.5.1-offline.zip`. Stop if the digest differs.
 
 ## Preview and save
 
@@ -95,7 +95,7 @@ Without a matching script beside it, the installer downloads the latest release 
 | `NO_COLOR` | Set to `1` for plain status output. Redirected status output is always plain. |
 | `CARIFY_BIN` | Change the installation folder. |
 | `CARIFY_NO_PATH` | Set to `1` to leave Windows PATH untouched when installing or removing Carify. |
-| `CARIFY_REF` | Install this release, such as `v1.5.0`, instead of the latest one. Releases before v1.2.0 have no checksum list and can’t be installed this way. A branch such as `main` installs unreleased code without a checksum. |
+| `CARIFY_REF` | Install this release, such as `v1.5.1`, instead of the latest one. Releases before v1.2.0 have no checksum list and can’t be installed this way. A branch such as `main` installs unreleased code without a checksum. |
 | `CARIFY_URL` | Download the script from a mirror you trust, without a checksum. This takes precedence over `CARIFY_REF`. |
 
 ## Output and automation

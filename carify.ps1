@@ -54,7 +54,7 @@ Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false   # programs report through their exit code, checked after each
 
-$CarifyVersion = '1.5.0'
+$CarifyVersion = '1.5.1'
 if ($Version) { Write-Output "carify $CarifyVersion"; exit 0 }
 
 # --- output ----------------------------------------------------------------

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.5.1 — 2026-12-26
 
 Fixed
 - Carify fails and says so when ffmpeg writes nothing, and keeps the older output. It used to put an empty file in its place. In `carify.ps1` the same goes for an ffmpeg that can't start.
