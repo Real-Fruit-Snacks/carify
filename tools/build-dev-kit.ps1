@@ -170,7 +170,7 @@ try {
     # --- toolchains: named, not bundled ------------------------------------------
     if ($PSVersionTable.PSEdition -eq 'Core') { $pwshVersion = "$($PSVersionTable.PSVersion)" }
     else { $pwshVersion = Invoke-Tool pwsh @('-NoProfile', '-Command', '$PSVersionTable.PSVersion.ToString()') -Capture | Select-Object -First 1 }
-    $pwshFile = "PowerShell-$pwshVersion-win-x64.msi"
+    $pwshFile = "PowerShell-$pwshVersion-win-x64.zip"   # 7.7 has no .msi any more
     $pwshMin = '7.0'
     $m = Select-String -LiteralPath (Join-Path $pssaDir 'PSScriptAnalyzer.psm1') -Pattern "minimumPowerShellCoreVersion = '([0-9.]+)'" | Select-Object -First 1
     if ($m) { $pwshMin = $m.Matches[0].Groups[1].Value }
